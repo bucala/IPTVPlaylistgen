@@ -77,6 +77,9 @@ module.exports = {
   aliasTvgIdVariants,
   channelLookupIds,
   allowedTvgUrl,
+  currentEpgUrl,
+  currentEpgEntry,
+  compactEpgTvgId,
   exportableTvgUrl,
   epgTvgIdKeys,
   putEpgTvgUrl,
@@ -105,6 +108,9 @@ const {
   aliasTvgIdVariants,
   channelLookupIds,
   allowedTvgUrl,
+  currentEpgUrl,
+  currentEpgEntry,
+  compactEpgTvgId,
   exportableTvgUrl,
   epgTvgIdKeys,
   putEpgTvgUrl,
@@ -160,10 +166,10 @@ const idIdx = {};
 const nameIdIdx = {};
 const displayIdx = {};
 const nameDisplayIdx = {};
-putEpgSourceIndex('Markíza HD.sk', 'Markíza HD.sk', 'https://www.open-epg.com/files/slovakia1.xml', xmlIdx, nameIdx, idIdx, nameIdIdx, displayIdx, nameDisplayIdx);
-assert(xmlIdx['markiza.sk'] === 'https://www.open-epg.com/files/slovakia1.xml', 'indexes diacritic-free EPG TVG-ID variants to source URL');
+putEpgSourceIndex('Markíza HD.sk', 'Markíza HD.sk', 'https://www.open-epg.com/files/slovakia.xml.gz', xmlIdx, nameIdx, idIdx, nameIdIdx, displayIdx, nameDisplayIdx);
+assert(xmlIdx['markiza.sk'] === 'https://www.open-epg.com/files/slovakia.xml.gz', 'indexes diacritic-free EPG TVG-ID variants to source URL');
 assert(idIdx['markiza.sk'] === 'Markíza.sk', 'stores XMLTV channel ID without quality suffix for canonical TVG-ID lookup');
-assert(nameIdx.markiza === 'https://www.open-epg.com/files/slovakia1.xml', 'indexes cleaned EPG display-name to source URL');
+assert(nameIdx.markiza === 'https://www.open-epg.com/files/slovakia.xml.gz', 'indexes cleaned EPG display-name to source URL');
 assert(nameIdIdx.markiza === 'Markíza.sk', 'stores XMLTV channel ID without quality suffix for display-name lookup');
 assert(displayIdx['markiza.sk'] === 'Markíza.sk', 'stores XMLTV display-name without quality suffix for canonical TVG-ID lookup');
 assert(nameDisplayIdx.markiza === 'Markíza.sk', 'stores XMLTV display-name without quality suffix for display-name lookup');
@@ -174,8 +180,8 @@ const domaIdIdx = {};
 const domaNameIdIdx = {};
 const domaDisplayIdx = {};
 const domaNameDisplayIdx = {};
-putEpgSourceIndex('Doma HD.sk', 'Doma HD.sk', 'https://www.open-epg.com/files/slovakia1.xml', domaXmlIdx, domaNameIdx, domaIdIdx, domaNameIdIdx, domaDisplayIdx, domaNameDisplayIdx);
-assert(domaXmlIdx['doma.sk'] === 'https://www.open-epg.com/files/slovakia1.xml', 'indexes Doma HD.sk under canonical Doma.sk lookup');
+putEpgSourceIndex('Doma HD.sk', 'Doma HD.sk', 'https://www.open-epg.com/files/slovakia.xml.gz', domaXmlIdx, domaNameIdx, domaIdIdx, domaNameIdIdx, domaDisplayIdx, domaNameDisplayIdx);
+assert(domaXmlIdx['doma.sk'] === 'https://www.open-epg.com/files/slovakia.xml.gz', 'indexes Doma HD.sk under canonical Doma.sk lookup');
 assert(domaIdIdx['doma.sk'] === 'Doma.sk', 'stores Doma XMLTV channel ID without HD suffix');
 assert(domaDisplayIdx['doma.sk'] === 'Doma.sk', 'stores Doma XMLTV display-name without HD suffix');
 
@@ -185,8 +191,8 @@ const hboIdIdx = {};
 const hboNameIdIdx = {};
 const hboDisplayIdx = {};
 const hboNameDisplayIdx = {};
-putEpgSourceIndex('HBO 2.sk', 'HBO 2.sk', 'https://www.open-epg.com/files/slovakia2.xml', hboXmlIdx, hboNameIdx, hboIdIdx, hboNameIdIdx, hboDisplayIdx, hboNameDisplayIdx);
-assert(hboXmlIdx['hbo2.sk'] === 'https://www.open-epg.com/files/slovakia2.xml', 'indexes HBO 2.sk under canonical HBO2.sk lookup');
+putEpgSourceIndex('HBO 2.sk', 'HBO 2.sk', 'https://www.open-epg.com/files/slovakia.xml.gz', hboXmlIdx, hboNameIdx, hboIdIdx, hboNameIdIdx, hboDisplayIdx, hboNameDisplayIdx);
+assert(hboXmlIdx['hbo2.sk'] === 'https://www.open-epg.com/files/slovakia.xml.gz', 'indexes HBO 2.sk under canonical HBO2.sk lookup');
 assert(hboIdIdx['hbo2.sk'] === 'HBO 2.sk', 'keeps exact HBO 2 XMLTV channel ID including the space');
 assert(hboDisplayIdx['hbo2.sk'] === 'HBO 2.sk', 'keeps exact HBO 2 XMLTV display-name including the space');
 
@@ -196,8 +202,8 @@ const czIdIdx = {};
 const czNameIdIdx = {};
 const czDisplayIdx = {};
 const czNameDisplayIdx = {};
-putEpgSourceIndex('ČT2.sk', 'ČT2.sk', 'https://www.open-epg.com/files/czech1.xml', czXmlIdx, czNameIdx, czIdIdx, czNameIdIdx, czDisplayIdx, czNameDisplayIdx);
-assert(czXmlIdx['ct2.sk'] === 'https://www.open-epg.com/files/czech1.xml', 'indexes CT2 without diacritics to Open EPG CZ source');
+putEpgSourceIndex('ČT2.sk', 'ČT2.sk', 'https://www.open-epg.com/files/czech.xml.gz', czXmlIdx, czNameIdx, czIdIdx, czNameIdIdx, czDisplayIdx, czNameDisplayIdx);
+assert(czXmlIdx['ct2.sk'] === 'https://www.open-epg.com/files/czech.xml.gz', 'indexes CT2 without diacritics to Open EPG CZ source');
 assert(czIdIdx['ct2.sk'] === 'ČT2.sk', 'keeps exact CT2 XMLTV channel ID');
 assert(czDisplayIdx['ct2.sk'] === 'ČT2.sk', 'keeps exact CT2 XMLTV display-name');
 
@@ -244,7 +250,7 @@ assert(JSON.stringify(tvgIdVariants('Dajto.sk')) === JSON.stringify(['Dajto.sk',
 assert(JSON.stringify(nameTvgIdVariants('JOJ Svet')) === JSON.stringify(['jojsvet.sk', 'jojsvet.cz']), 'nameTvgIdVariants creates SK then CZ fallbacks');
 assert(detectQuality('(720p) DajTo') === 'HD', 'detectQuality recognizes decorated 720p source names');
 assert(
-  allowedTvgUrl('https://www.open-epg.com/files/slovakia1.xml') === 'https://www.open-epg.com/files/slovakia1.xml',
+  allowedTvgUrl('https://www.open-epg.com/files/slovakia.xml.gz') === 'https://www.open-epg.com/files/slovakia.xml.gz',
   'allows approved Open EPG TVG URLs'
 );
 assert(
@@ -263,22 +269,35 @@ assert(
   JSON.stringify(epgTvgIdKeys('Markiza Krimi HD.sk')) === JSON.stringify(['markiza krimi hd.sk', 'markizakrimi.sk']),
   'indexes raw and canonical Open EPG TVG-ID variants'
 );
+
+// open-epg.com merged its numbered files; stored channels and mappings follow
+for (const old of ['https://www.open-epg.com/files/slovakia2.xml', 'http://open-epg.com/files/slovakia1.xml', 'https://www.open-epg.com/files/slovakia.xml']) {
+  assert(currentEpgUrl(old) === 'https://www.open-epg.com/files/slovakia.xml.gz', `moves ${old} to the merged file`);
+}
+assert(currentEpgUrl('https://my.epg/slovakia1.xml') === 'https://my.epg/slovakia1.xml', 'leaves other EPG hosts alone');
+assert(exportableTvgUrl('https://www.open-epg.com/files/czech4.xml') === 'https://www.open-epg.com/files/czech.xml.gz', 'never exports a removed EPG file');
+for (const [from, to] of [['Markíza Klasik.sk', 'MarkizaKlasik.sk'], ['PREMIER SPORT 3.sk', 'PREMIERSPORT3.sk'], ['CANAL+ Sport 2.cz', 'CANALPlusSport2.cz'], ['JOJ Svet HD.sk', 'JOJSvet.sk'], ['ČT :D.cz', 'CTD.cz'], ['', '']]) {
+  assert(compactEpgTvgId(from) === to, `EPG id "${from}" becomes "${to}" (got "${compactEpgTvgId(from)}")`);
+}
+const ownEpg = { tvg_id: 'Markíza Klasik.sk', tvg_url: 'https://my.epg/own.xml' };
+assert(currentEpgEntry(ownEpg) === ownEpg, 'does not touch channels with another EPG');
+
 const epgUrlIndex = {};
-putEpgTvgUrl(epgUrlIndex, 'Markiza Krimi HD.sk', 'https://www.open-epg.com/files/slovakia3.xml');
+putEpgTvgUrl(epgUrlIndex, 'Markiza Krimi HD.sk', 'https://www.open-epg.com/files/slovakia.xml.gz');
 assert(
-  epgUrlIndex['markizakrimi.sk'] === 'https://www.open-epg.com/files/slovakia3.xml',
+  epgUrlIndex['markizakrimi.sk'] === 'https://www.open-epg.com/files/slovakia.xml.gz',
   'maps canonical TVG-ID to the Open EPG file containing its decorated ID'
 );
-putEpgTvgUrl(epgUrlIndex, 'Markiza Krimi HD.sk', 'https://www.open-epg.com/files/czech3.xml');
+putEpgTvgUrl(epgUrlIndex, 'Markiza Krimi HD.sk', 'https://www.open-epg.com/files/czech.xml.gz');
 assert(
-  epgUrlIndex['markizakrimi.sk'] === 'https://www.open-epg.com/files/slovakia3.xml',
+  epgUrlIndex['markizakrimi.sk'] === 'https://www.open-epg.com/files/slovakia.xml.gz',
   'keeps deterministic Open EPG source priority when IDs occur more than once'
 );
 const exactMatchIndex = {};
-putEpgTvgUrl(exactMatchIndex, 'Jednotka HD.sk', 'https://www.open-epg.com/files/slovakia1.xml');
-putEpgTvgUrl(exactMatchIndex, 'Jednotka.sk', 'https://www.open-epg.com/files/slovakia2.xml');
+putEpgTvgUrl(exactMatchIndex, 'Jednotka HD.sk', 'https://www.open-epg.com/files/czech.xml.gz');
+putEpgTvgUrl(exactMatchIndex, 'Jednotka.sk', 'https://www.open-epg.com/files/slovakia.xml.gz');
 assert(
-  exactMatchIndex['jednotka.sk'] === 'https://www.open-epg.com/files/slovakia2.xml',
+  exactMatchIndex['jednotka.sk'] === 'https://www.open-epg.com/files/slovakia.xml.gz',
   'prefers an exact TVG-ID source over an earlier normalized HD alias'
 );
 

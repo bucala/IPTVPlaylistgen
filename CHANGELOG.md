@@ -9,6 +9,17 @@ Všetky významné zmeny v projekte sú dokumentované v tomto súbore.
 
 ## [Unreleased]
 
+### EPG zdroje open-epg.com
+
+#### Fixed
+- **Autodetekcia nemala SK/CZ EPG** — open-epg.com zrušil súbory `slovakia1–3.xml` a `czech1–4.xml` (HTTP 404) a nahradil ich `slovakia.xml.gz` a `czech.xml.gz`. Aplikácia používa nové súbory a gzip rozbaľuje priamo pri sťahovaní.
+- **Uložené kanály a párovania** so starou adresou sa pri štarte prevedú na nový súbor aj na nový tvar TVG-ID (`Markíza Klasik.sk` → `MarkizaKlasik.sk`). To isté platí pre importované playlisty; export už nikdy neobsahuje zrušenú adresu.
+- **EPG proxy** povoľuje `.xml.gz` a drží súbory v cache 6 hodín (open-epg.com povoľuje 20 stiahnutí súboru denne).
+
+#### Added
+- **Import EPG** prijíma aj súbory `.xml.gz`.
+- Týždenná kontrola dostupnosti EPG zdrojov (`scripts/check-epg-sources.js`, GitHub Actions).
+
 ### Spoľahlivý štart — žiadna čierna obrazovka
 
 #### Fixed

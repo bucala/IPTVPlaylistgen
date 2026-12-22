@@ -648,7 +648,7 @@
             </button>
             <button type="button" class="menu-item" role="menuitem" :title="t('epgImportHint')" @click="closeMenu(); triggerEpgImport()">
               <span class="mi-icon" v-html="icon('antenna', 16)"></span>
-              <span class="mi-text">{{ t('menuImportEpg') }}<small class="mi-hint">XMLTV</small></span>
+              <span class="mi-text">{{ t('menuImportEpg') }}<small class="mi-hint">XMLTV · XML.GZ</small></span>
             </button>
             <button v-if="epgLoaded" type="button" class="menu-item danger" role="menuitem" @click="closeMenu(); clearEpg()">
               <span class="mi-icon" v-html="icon('x', 16)"></span>
@@ -712,7 +712,7 @@
           <span v-html="icon('filter', 17)"></span><span>{{ t('filterSet') }}</span>
           <span v-if="hasActiveFilters" class="tool-dot" aria-hidden="true"></span>
         </button>
-        <input ref="epgRef" type="file" accept=".xml,.xmltv,text/xml,application/xml" multiple class="sr-only" tabindex="-1" aria-hidden="true" @change="importEpgFromFile" />
+        <input ref="epgRef" type="file" accept=".xml,.xmltv,.gz,text/xml,application/xml,application/gzip" multiple class="sr-only" tabindex="-1" aria-hidden="true" @change="importEpgFromFile" />
       </div>
 
       <!-- Info panel -->
@@ -1429,12 +1429,8 @@ const IPTV_SOURCES = [
 ]
 
 const ALLOWED_TVG_URLS = new Set([
-  'https://www.open-epg.com/files/slovakia1.xml',
-  'https://www.open-epg.com/files/slovakia2.xml',
-  'https://www.open-epg.com/files/slovakia3.xml',
-  'https://www.open-epg.com/files/czech1.xml',
-  'https://www.open-epg.com/files/czech3.xml',
-  'https://www.open-epg.com/files/czech4.xml',
+  'https://www.open-epg.com/files/slovakia.xml.gz',
+  'https://www.open-epg.com/files/czech.xml.gz',
 ])
 const TVG_URL_PRIORITY = new Map([...ALLOWED_TVG_URLS].map((url, index) => [url, index]))
 const EPG_INDEX_MATCH_RANKS = new WeakMap()
@@ -1445,12 +1441,8 @@ const ENRICHMENT_SOURCES = [
   { id: 'epg-globe-cz',label: 'Globe CZ',      detail: 'globetvapp/epg Czech XMLTV (iba párovanie)',    type: 'epg-xml', url: 'https://raw.githubusercontent.com/globetvapp/epg/main/Czech/czech1.xml', metadataOnly: true },
   { id: 'epg-globe-sk',label: 'Globe SK',      detail: 'globetvapp/epg Slovakia XMLTV (iba párovanie)', type: 'epg-xml', url: 'https://raw.githubusercontent.com/globetvapp/epg/main/Slovakia/slovakia1.xml', metadataOnly: true },
   { id: 'epg-radoslavv',label:'CZ/SK EPG',     detail: 'radoslavv/epg guide.xml (iba párovanie)',       type: 'epg-xml', url: 'https://raw.githubusercontent.com/radoslavv/epg/master/guide.xml', metadataOnly: true },
-  { id: 'epg-open-sk1', label:'Open EPG SK1',  detail: 'open-epg.com Slovakia1 XMLTV', type: 'epg-xml', url: 'https://www.open-epg.com/files/slovakia1.xml', allowTvgUrl: true },
-  { id: 'epg-open-sk2', label:'Open EPG SK2',  detail: 'open-epg.com Slovakia2 XMLTV', type: 'epg-xml', url: 'https://www.open-epg.com/files/slovakia2.xml', allowTvgUrl: true },
-  { id: 'epg-open-sk3', label:'Open EPG SK3',  detail: 'open-epg.com Slovakia3 XMLTV', type: 'epg-xml', url: 'https://www.open-epg.com/files/slovakia3.xml', allowTvgUrl: true },
-  { id: 'epg-open-cz1', label:'Open EPG CZ1',  detail: 'open-epg.com Czech1 XMLTV',     type: 'epg-xml', url: 'https://www.open-epg.com/files/czech1.xml', allowTvgUrl: true },
-  { id: 'epg-open-cz3', label:'Open EPG CZ3',  detail: 'open-epg.com Czech3 XMLTV',     type: 'epg-xml', url: 'https://www.open-epg.com/files/czech3.xml', allowTvgUrl: true },
-  { id: 'epg-open-cz4', label:'Open EPG CZ4',  detail: 'open-epg.com Czech4 XMLTV',     type: 'epg-xml', url: 'https://www.open-epg.com/files/czech4.xml', allowTvgUrl: true },
+  { id: 'epg-open-sk', label:'Open EPG SK',    detail: 'open-epg.com Slovakia XMLTV',  type: 'epg-xml', url: 'https://www.open-epg.com/files/slovakia.xml.gz', allowTvgUrl: true },
+  { id: 'epg-open-cz', label:'Open EPG CZ',    detail: 'open-epg.com Czech XMLTV',     type: 'epg-xml', url: 'https://www.open-epg.com/files/czech.xml.gz', allowTvgUrl: true },
 ]
 
 const CHANNEL_TVG_ALIASES = [
@@ -1711,7 +1703,7 @@ const app = createApp({
         sourceSummary:           'Vybrané: {iptv} IPTV · {epg} EPG · {custom} vlastné URL',
         autoDetectCustomUrl:     'Vlastná M3U URL (voliteľné)',
         autoDetectCustomUrlPh:   'https://raw.githubusercontent.com/...',
-        customEpgUrlPh:        'https://www.open-epg.com/files/slovakia2.xml',
+        customEpgUrlPh:        'https://www.open-epg.com/files/slovakia.xml.gz',
         addEpgSource:          'Pridať EPG URL',
         addEpgFiles:           'Pridať XML súbory',
         customEpgAdded:        'EPG URL zdroj pridaný',
@@ -1912,7 +1904,7 @@ const app = createApp({
         sourceSummary:           'Selected: {iptv} IPTV · {epg} EPG · {custom} custom URLs',
         autoDetectCustomUrl:     'Custom M3U URL (optional)',
         autoDetectCustomUrlPh:   'https://raw.githubusercontent.com/...',
-        customEpgUrlPh:        'https://www.open-epg.com/files/slovakia2.xml',
+        customEpgUrlPh:        'https://www.open-epg.com/files/slovakia.xml.gz',
         addEpgSource:          'Add EPG URL',
         addEpgFiles:           'Add XML files',
         customEpgAdded:        'EPG URL source added',
@@ -2001,8 +1993,7 @@ const app = createApp({
     const enrichmentLoaded          = ref(false)
     const enrichmentSelectedSources = reactive(new Set([
       'epg-index', 'logo-api', 'epg-globe-sk',
-      'epg-open-sk1', 'epg-open-sk2', 'epg-open-sk3',
-      'epg-open-cz1', 'epg-open-cz3', 'epg-open-cz4',
+      'epg-open-sk', 'epg-open-cz',
     ]))
 
     let autoDetectSearchEntries = []
@@ -2491,7 +2482,7 @@ const app = createApp({
 
     function processImport(text, fmt) {
       const fresh = fmt === 'm3u' ? parseM3U(text) : parseXSPF(text)
-      const validFresh = fresh.filter(c => validUrl(c.url))
+      const validFresh = fresh.filter(c => validUrl(c.url)).map(currentEpgEntry)
       const existingUrls = new Set(channels.value.map(c => c.url))
       const existingIds  = new Set(channels.value.map(c => c.tvg_id).filter(Boolean))
       const unique = validFresh.filter(c =>
@@ -2816,12 +2807,14 @@ const app = createApp({
         const saved = localStorage.getItem(STORAGE_KEY)
         if (saved) {
           const parsed = JSON.parse(saved)
-          channels.value = parsed.map(ch => ch.is_active === undefined ? { ...ch, is_active: true } : ch)
+          channels.value = parsed.map(ch => currentEpgEntry(ch.is_active === undefined ? { ...ch, is_active: true } : ch))
         }
       } catch {}
       try {
         const savedMappings = localStorage.getItem(MAPPING_KEY)
-        if (savedMappings) confirmedMappings.value = JSON.parse(savedMappings)
+        if (savedMappings) confirmedMappings.value = Object.fromEntries(
+          Object.entries(JSON.parse(savedMappings)).map(([key, mapping]) => [key, currentEpgEntry(mapping)])
+        )
       } catch {}
 
       const savedTheme = localStorage.getItem(THEME_KEY) || 'dark'
@@ -2910,10 +2903,9 @@ const app = createApp({
       }
       files.forEach(file => {
         if (file.size > MAX_FILE_SIZE) { showToast(t('fileTooLarge')); finish(); return }
-        const reader = new FileReader()
-        reader.onload = e => {
+        gunzipIfNeeded(file.stream()).then(stream => new Response(stream).text()).then(text => {
           try {
-            const { programs, channelMeta } = parseXMLTV(e.target.result)
+            const { programs, channelMeta } = parseXMLTV(text)
             Object.assign(mergedPrograms, programs)
             Object.assign(mergedMeta, channelMeta)
             totalPrograms += Object.values(programs).reduce((sum, arr) => sum + arr.length, 0)
@@ -2923,8 +2915,7 @@ const app = createApp({
             }
           } catch { showToast(t('importError')) }
           finish()
-        }
-        reader.readAsText(file, 'UTF-8')
+        }, () => { showToast(t('importError')); finish() })
       })
     }
 
@@ -2989,6 +2980,23 @@ const app = createApp({
       return [...urls, url]
     }
 
+    // Decompresses gzip by its magic bytes, not by the file name: a server may also send
+    // a .gz file with Content-Encoding, which the browser has already unpacked
+    async function gunzipIfNeeded(stream) {
+      const reader = stream.getReader()
+      const first = await reader.read()
+      const rest = new ReadableStream({
+        start(ctrl) { first.done ? ctrl.close() : ctrl.enqueue(first.value) },
+        async pull(ctrl) {
+          const { value, done } = await reader.read()
+          done ? ctrl.close() : ctrl.enqueue(value)
+        },
+        cancel(reason) { return reader.cancel(reason) },
+      })
+      const isGzip = first.value?.[0] === 0x1f && first.value?.[1] === 0x8b
+      return isGzip ? rest.pipeThrough(new DecompressionStream('gzip')) : rest
+    }
+
     // Channel section of an XMLTV guide (everything before the first <programme>), or null
     async function fetchEpgXmlHead(url) {
       for (const candidate of epgXmlFetchUrls(url)) {
@@ -3001,7 +3009,7 @@ const app = createApp({
             continue
           }
           // Stream XML, stop at first <programme> — avoids downloading the full guide
-          const reader  = res.body.getReader()
+          const reader  = (await gunzipIfNeeded(res.body)).getReader()
           const decoder = new TextDecoder()
           let text = ''
           while (true) {
@@ -3246,7 +3254,7 @@ const app = createApp({
     }
 
     function addCustomEpgUrl() {
-      const url = customEpgUrl.value.trim()
+      const url = currentEpgUrl(customEpgUrl.value.trim())
       if (!url) return
       if (epgXmlSourceCount() >= 10) { showToast(t('epgMaxSources')); return }
       const id = 'custom-epg-' + Date.now()
@@ -3353,13 +3361,33 @@ const app = createApp({
       return country === 'sk' || country === 'cz' ? country : ''
     }
 
+    // open-epg.com merged slovakia1–3.xml / czech1–4.xml into one gzipped file per country;
+    // the numbered addresses return 404
+    function currentEpgUrl(url) {
+      const legacy = (url || '').trim().match(/^https?:\/\/(?:www\.)?open-epg\.com\/files\/(slovakia|czech)\d*\.xml(?:\.gz)?$/i)
+      return legacy ? `https://www.open-epg.com/files/${legacy[1].toLowerCase()}.xml.gz` : (url || '')
+    }
+
+    // Channel or saved mapping that still points to a removed file: the merged files also
+    // use compact ASCII ids ("Markíza Klasik.sk" → "MarkizaKlasik.sk")
+    function currentEpgEntry(entry) {
+      const tvg_url = currentEpgUrl(entry?.tvg_url)
+      if (!entry?.tvg_url || tvg_url === entry.tvg_url) return entry
+      return { ...entry, tvg_url, tvg_id: compactEpgTvgId(entry.tvg_id) }
+    }
+
+    function compactEpgTvgId(id) {
+      return stripDiacritics(canonicalEpgTvgId(id))
+        .replace(/\+/g, 'Plus').replace(/&/g, 'And').replace(/\.(?=.*\.)|[^a-z0-9.]/gi, '')
+    }
+
     function allowedTvgUrl(url) {
-      const normalized = (url || '').trim().replace(/^http:/i, 'https:')
+      const normalized = currentEpgUrl(url).trim().replace(/^http:/i, 'https:')
       return ALLOWED_TVG_URLS.has(normalized) ? normalized : ''
     }
 
     function exportableTvgUrl(url) {
-      const normalized = (url || '').trim().replace(/^http:/i, 'https:')
+      const normalized = currentEpgUrl(url).trim().replace(/^http:/i, 'https:')
       return /^https?:\/\//i.test(normalized) ? normalized : ''
     }
 

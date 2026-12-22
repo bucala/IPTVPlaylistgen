@@ -61,16 +61,15 @@ for (const rel of ['index.html', 'www/index.html']) {
   }
 
   for (const allowedTvgUrl of [
-    'https://www.open-epg.com/files/slovakia1.xml',
-    'https://www.open-epg.com/files/slovakia2.xml',
-    'https://www.open-epg.com/files/slovakia3.xml',
-    'https://www.open-epg.com/files/czech1.xml',
-    'https://www.open-epg.com/files/czech3.xml',
-    'https://www.open-epg.com/files/czech4.xml',
+    'https://www.open-epg.com/files/slovakia.xml.gz',
+    'https://www.open-epg.com/files/czech.xml.gz',
   ]) {
     if (html.includes(allowedTvgUrl)) ok(`${rel} includes allowed TVG URL ${allowedTvgUrl}`);
     else fail(`${rel} is missing allowed TVG URL ${allowedTvgUrl}`);
   }
+
+  if (/open-epg\.com\/files\/(?:slovakia|czech)\d/.test(html)) fail(`${rel} references a removed numbered open-epg.com file`);
+  else ok(`${rel} does not reference removed numbered open-epg.com files`);
 
   if (/epg-globe-sk[\s\S]{0,300}metadataOnly:\s*true/.test(html)) {
     ok(`${rel} keeps Globe SK metadata-only`);

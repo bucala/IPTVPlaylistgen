@@ -6,7 +6,10 @@
  * Only URLs matching the known open-epg.com XML pattern are allowed.
  */
 
-const ALLOWED_PATTERN = /^https:\/\/www\.open-epg\.com\/files\/[a-z0-9_-]+\.xml$/i
+// The guides are rebuilt about twice a day and open-epg.com allows 20 downloads per file per day
+const CACHE_SECONDS = 6 * 3600
+
+const ALLOWED_PATTERN = /^https:\/\/www\.open-epg\.com\/files\/[a-z0-9_-]+\.xml(?:\.gz)?$/i
 
 function reply(body, status, extraHeaders = {}) {
   return new Response(body, {
@@ -30,16 +33,16 @@ export async function onRequest({ request }) {
   try {
     upstream = await fetch(target, {
       headers: { 'User-Agent': 'IPTVPlaylistGen/1.0', 'Accept': 'application/xml,text/xml,*/*' },
-      cf: { cacheEverything: true, cacheTtl: 3600 },
+      cf: { cacheEverything: true, cacheTtlByStatus: { '200-299': CACHE_SECONDS, '400-499': 300, '500-599': 0 } },
     })
   } catch {
     return reply('Bad Gateway', 502)
   }
   if (!upstream.ok) return reply(`Upstream HTTP ${upstream.status}`, upstream.status === 404 ? 404 : 502)
 
-  // open-epg.com labels its files application/force-download; the body is XMLTV
+  // Gzipped files are passed through as they are; the app unpacks them while streaming
   return reply(request.method === 'HEAD' ? null : upstream.body, 200, {
-    'Content-Type': 'application/xml',
-    'Cache-Control': 'public, max-age=3600',
+    'Content-Type': target.toLowerCase().endsWith('.gz') ? 'application/gzip' : 'application/xml',
+    'Cache-Control': `public, max-age=${CACHE_SECONDS}`,
   })
 }

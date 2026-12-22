@@ -1,0 +1,26 @@
+name: EPG sources
+
+# Weekly check that the open-epg.com files used by autodetect still exist and are up to date.
+on:
+  schedule:
+    - cron: '41 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check EPG files
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check EPG files
+        run: node scripts/check-epg-sources.js

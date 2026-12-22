@@ -207,24 +207,26 @@ Aplikácia pracuje s dvoma typmi zdrojov:
 
 | Typ | Príklady | Popis |
 |-----|----------|-------|
-| **Open EPG XML** (`allowTvgUrl: true`) | `open-epg.com/files/slovakia1.xml`, `czech1.xml`, … | Plné XML s `<channel>` + `<programme>`. Poskytujú tvg-url aj metadáta. |
+| **Open EPG XML** (`allowTvgUrl: true`) | `open-epg.com/files/slovakia.xml.gz`, `czech.xml.gz` | Plné XML s `<channel>` + `<programme>` (gzip, rozbalí sa v prehliadači). Poskytujú tvg-url aj metadáta. |
 | **Globe EPG XML** (`metadataOnly: true`) | `globetvapp/epg/Slovakia/slovakia1.xml` | Iba `<channel>` metadáta (streamujú sa len po prvý `<programme>`). Nepoužívajú sa ako tvg-url. |
 
-Predvolene aktívne Open EPG zdroje: `slovakia1/2/3.xml`, `czech1/3/4.xml`.
+Predvolene aktívne Open EPG zdroje: `slovakia.xml.gz` (~370 kanálov) a `czech.xml.gz` (~750 kanálov).
+
+open-epg.com v roku 2026 zlúčil očíslované súbory (`slovakia1–3.xml`, `czech1–4.xml`) do jedného na krajinu a staré adresy zrušil. Uložené kanály, párovania aj importované playlisty so starou adresou sa prevedú automaticky vrátane TVG-ID (`Markíza Klasik.sk` → `MarkizaKlasik.sk`). Každý súbor sa dá stiahnuť najviac 20× denne, preto ho proxy drží v cache 6 hodín. Dostupnosť zdrojov kontroluje týždenne `.github/workflows/check-epg-sources.yml` (`node scripts/check-epg-sources.js`).
 
 ### Indexovanie XML
 
 Pri načítaní každého Open EPG XML súboru sa každý `<channel id="...">` zaindexuje pod **normalizovaným kľúčom** (lowercase + bez diakritiky + bez medzier):
 
 ```
-<channel id="Markíza Klasik.sk">
+<channel id="MarkizaKlasik.sk">
   <display-name>Markíza Klasik.sk</display-name>
 </channel>
 ```
 
 Uloží sa:
-- `epgXmlIndex["markizaklasik.sk"]` → URL zdroja (napr. `slovakia1.xml`)
-- `epgXmlChannelIdIndex["markizaklasik.sk"]` → `"Markíza Klasik.sk"` (presný originál vrátane diakritiky a `.sk`)
+- `epgXmlIndex["markizaklasik.sk"]` → URL zdroja (napr. `slovakia.xml.gz`)
+- `epgXmlChannelIdIndex["markizaklasik.sk"]` → `"MarkizaKlasik.sk"` (presné ID zo súboru vrátane `.sk`)
 - `epgXmlDisplayNameIndex["markizaklasik.sk"]` → `"Markíza Klasik.sk"` (presný originál display-name vrátane `.sk`)
 
 **Kľúčová zásada**: `.sk` a `.cz` prípony v `id` aj `display-name` sú súčasťou originálnych XML dát — nie sú chybou. Aplikácia ich nijako neupravuje.
@@ -247,10 +249,10 @@ Z nájdeného kandidáta sa extrahujú `editId`, `editName`, `editTvgUrl`. Ak ka
 
 #### Fáza 3 — XML kanonizácia
 
-Pre každý kanál, ktorý má v `tvg-id` krajinu (`.sk` alebo `.cz`), sa vykoná lookup v `epgXmlIndex` pomocou normalizovaného kľúča odvodeného z `tvg-id` kanálu. Lookup filtruje výsledky podľa URL zdroja — pre `.sk` kanál akceptuje len URL zo `slovakia*.xml`.
+Pre každý kanál, ktorý má v `tvg-id` krajinu (`.sk` alebo `.cz`), sa vykoná lookup v `epgXmlIndex` pomocou normalizovaného kľúča odvodeného z `tvg-id` kanálu. Lookup filtruje výsledky podľa URL zdroja — pre `.sk` kanál akceptuje len URL zo `slovakia.xml.gz`.
 
 Ak sa zhoda nájde:
-- `editId` ← presný `id` z XML (s diakritikou, vrátane `.sk`)
+- `editId` ← presný `id` z XML (vrátane `.sk`)
 - `editName` ← presný `display-name` z XML (vrátane `.sk` — **neorezáva sa!**)
 - `editTvgUrl` ← URL XML zdroja (ak ešte nebola nastavená alebo bola z nesprávnej krajiny)
 
@@ -260,15 +262,15 @@ Ak `editTvgUrl` stále chýba, pokúsi sa o lookup v `epgChannelIndex` a `epgXml
 
 #### Fáza 5 — Finálna korekcia krajiny
 
-Ak `editTvgUrl` nakoniec stále ukazuje na nesprávnu krajinu (napr. `.sk` kanál dostal `czech*.xml`), vykoná sa záverečný override z `epgXmlIndex` s filtrom pre správnu krajinu.
+Ak `editTvgUrl` nakoniec stále ukazuje na nesprávnu krajinu (napr. `.sk` kanál dostal `czech.xml.gz`), vykoná sa záverečný override z `epgXmlIndex` s filtrom pre správnu krajinu.
 
 ### Výsledné hodnoty v playliste
 
 | Pole | Hodnota |
 |------|---------|
-| `tvg-id` | Presný atribút `id` z XML (napr. `Markíza Klasik.sk`) |
+| `tvg-id` | Presný atribút `id` z XML (napr. `MarkizaKlasik.sk`) |
 | `tvg-name` | Presný element `<display-name>` z XML (napr. `Markíza Klasik.sk`) |
-| `tvg-url` | URL XML zdroja (napr. `https://www.open-epg.com/files/slovakia1.xml`) |
+| `tvg-url` | URL XML zdroja (napr. `https://www.open-epg.com/files/slovakia.xml.gz`) |
 | `tvg-logo` | Z iptv-org API alebo zo zdrojového XML `<icon src="...">` |
 
 > Prípony `.sk` / `.cz` sú v `tvg-id` a `tvg-name` **zámerné** — odrážajú presné hodnoty z EPG XML zdrojov.
@@ -280,18 +282,18 @@ Playlist obsahuje:
 #EXTINF:-1 tvg-id="MarkizaKlasik.sk",Markiza Klasik
 ```
 
-Slovakia XML (`open-epg.com/files/slovakia1.xml`) obsahuje:
+Slovakia XML (`open-epg.com/files/slovakia.xml.gz`) obsahuje:
 ```xml
-<channel id="Markíza Klasik.sk">
+<channel id="MarkizaKlasik.sk">
   <display-name>Markíza Klasik.sk</display-name>
 </channel>
 ```
 
 Výsledok po autodetekcia:
 ```
-tvg-id   = "Markíza Klasik.sk"
+tvg-id   = "MarkizaKlasik.sk"
 tvg-name = "Markíza Klasik.sk"
-tvg-url  = "https://www.open-epg.com/files/slovakia1.xml"
+tvg-url  = "https://www.open-epg.com/files/slovakia.xml.gz"
 ```
 
 ---
@@ -322,10 +324,10 @@ Každý kanál je uložený v `localStorage` (kľúč `iptv-channels`) ako JSON 
 {
   "id": "ch_1234567890",
   "name": "Televízia Markíza HD",
-  "tvg_id": "Markíza.sk",
+  "tvg_id": "Markiza.sk",
   "tvg_name": "Markíza.sk",
   "tvg_logo": "https://cdn.example.com/logo/markiza.png",
-  "tvg_url": "https://www.open-epg.com/files/slovakia1.xml",
+  "tvg_url": "https://www.open-epg.com/files/slovakia.xml.gz",
   "tvg_country": "SK",
   "group_title": "Slovenské",
   "url": "https://stream.example.com/markiza/hls/stream.m3u8",

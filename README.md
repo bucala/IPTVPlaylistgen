@@ -39,14 +39,15 @@
 | **Zo súboru** | File picker, max **50 MB** |
 | **Z URL** | Priame stiahnutie M3U/XSPF zo sieťovej URL |
 
-- Automatická deduplikácia podľa stream URL
+- Automatická deduplikácia podľa stream URL (záložný stream s rovnakým `tvg-id` sa zachová)
+- Zachovajú sa aj `catchup-source`, `tvg-rec`, `radio`, `#EXTGRP`, `#KODIPROP` a `#EXTVLCOPT`
 - Auto-detekcia kvality z názvu kanálu (`4K / FHD / HD / SD`)
-- Počet importovaných a preskočených (duplicít) v toast hlásení
+- Počet importovaných, duplicitných a nepodporovaných adries v toast hlásení
 
 ### Export
 
-- **M3U** — EXTINF formát s plnými atribútmi (`tvg-id`, `tvg-name`, `tvg-logo`, `tvg-url`, `group-title`, `tvg-country`)
-- **XSPF** — XML formát s title, location, image a annotation
+- **M3U** — EXTINF formát s plnými atribútmi (`tvg-id`, `tvg-name`, `tvg-logo`, `tvg-url`, `group-title`, `tvg-country`, `catchup*`…) a voľbami prehrávača
+- **XSPF** — XML formát s title, location, image a rovnakými metadátami v `<meta>`
 - Exportujú sa iba **aktívne** kanály
 
 ### EPG — Electronic Program Guide
@@ -392,7 +393,7 @@ manifest-src    'self'
 
 ### Ďalšie opatrenia
 
-- `xmlEsc()` sanitizuje všetky hodnoty pri M3U/XSPF exporte (prevencia XSS)
+- `xmlEsc()` ošetruje hodnoty v XSPF, `m3uAttr()` úvodzovky a zalomenia riadkov v M3U
 - URL whitelist validácia v `saveEdit()` pred každým uložením
 - Limit **50 MB** na importované súbory (kontrola pred FileReader)
 - `no-cache` pre `index.html` a `sw.js`; Service Worker načítava `index.html` network-first — vždy čerstvá verzia po deployi

@@ -32,7 +32,7 @@ function extract(start, end) {
 const aliasBlock = extract('const ALLOWED_TVG_URLS = new Set([', 'const app = createApp({');
 const autodetectFunctions = extract('function stripChannelDecorations', 'function strSimilarity');
 const similarityFunction = extract('function strSimilarity', 'function searchKeysFor');
-const parseFunctions = extract('function parseExtinf', 'function detectQuality');
+const parseFunctions = extract('const EXTRA_ATTRS', 'function detectQuality');
 const detectQualityBlock = extract('function detectQuality', 'function exportPlaylist');
 
 const sandbox = {
@@ -247,6 +247,11 @@ assert(parsed.name === 'DOMA', 'parseExtinf strips visible channel prefix/decora
 assert(parsed.tvg_name === 'DOMA', 'parseExtinf strips tvg-name prefix/decorations');
 assert(parsed.tvg_id === 'Doma.sk', 'parseExtinf cleans tvg-id quality suffix');
 assert(parsed.quality === 'FHD', 'parseExtinf keeps quality detection from raw channel name');
+const comma = parseExtinf('#EXTINF:-1 group-title="Filmy, seriály" tvg-logo="https://l/a.png?x=1&amp;y=2",Tom &amp; Jerry, 1. časť');
+assert(comma.name === 'Tom & Jerry, 1. časť' && comma.group_title === 'Filmy, seriály', `a comma inside an attribute does not start the name (got ${comma.name} / ${comma.group_title})`);
+assert(comma.tvg_logo === 'https://l/a.png?x=1&y=2', 'XML entities in M3U attributes are decoded');
+assert(parseExtinf('#EXTINF:-1 catchup="append" catchup-source="?utc={utc}" radio="true",R').catchup_source === '?utc={utc}', 'parseExtinf keeps catchup-source');
+assert(parseExtinf('#EXTINF:-1 group-title="A,Kanál').name === 'Kanál', 'an unclosed quote does not swallow the name');
 
 assert(JSON.stringify(tvgIdVariants('Dajto.sk')) === JSON.stringify(['Dajto.sk', 'Dajto.cz']), 'tvgIdVariants orders SK before CZ');
 assert(JSON.stringify(nameTvgIdVariants('JOJ Svet')) === JSON.stringify(['jojsvet.sk', 'jojsvet.cz']), 'nameTvgIdVariants creates SK then CZ fallbacks');
@@ -278,7 +283,7 @@ for (const old of ['https://www.open-epg.com/files/slovakia2.xml', 'http://open-
 }
 assert(currentEpgUrl('https://my.epg/slovakia1.xml') === 'https://my.epg/slovakia1.xml', 'leaves other EPG hosts alone');
 assert(exportableTvgUrl('https://www.open-epg.com/files/czech4.xml') === 'https://www.open-epg.com/files/czech.xml.gz', 'never exports a removed EPG file');
-for (const [from, to] of [['Markíza Klasik.sk', 'MarkizaKlasik.sk'], ['PREMIER SPORT 3.sk', 'PREMIERSPORT3.sk'], ['CANAL+ Sport 2.cz', 'CANALPlusSport2.cz'], ['JOJ Svet HD.sk', 'JOJSvet.sk'], ['ČT :D.cz', 'CTD.cz'], ['', '']]) {
+for (const [from, to] of [['Markíza Klasik.sk', 'MarkizaKlasik.sk'], ['PREMIER SPORT 3.sk', 'PREMIERSPORT3.sk'], ['CANAL+ Sport 2.cz', 'CANALPlusSport2.cz'], ['JOJ Svet HD.sk', 'JOJSvet.sk'], ['ČT :D.cz', 'CTD.cz'], ['Current Time English.sk', 'CurrentTimeEn.sk'], ['Reality Kings TV.sk', 'RealityKings.sk'], ['', '']]) {
   assert(compactEpgTvgId(from) === to, `EPG id "${from}" becomes "${to}" (got "${compactEpgTvgId(from)}")`);
 }
 const ownEpg = { tvg_id: 'Markíza Klasik.sk', tvg_url: 'https://my.epg/own.xml' };

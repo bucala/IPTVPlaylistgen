@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tv generator-info-name="fixture (open-epg.com slovakia.xml.gz shape)">
+  <channel id="MarkizaKlasik.sk"><display-name>Markíza Klasik.sk</display-name></channel>
+  <channel id="Doma.sk"><display-name>Doma.sk</display-name></channel>
+  <channel id="Dajto.sk"><display-name>Dajto.sk</display-name></channel>
+  <channel id="JOJ.sk"><display-name>JOJ.sk</display-name></channel>
+  <channel id="JOJSvet.sk"><display-name>JOJ Svet.sk</display-name></channel>
+  <channel id="JOJSport2.sk"><display-name>JOJ Šport 2.sk</display-name></channel>
+  <channel id="Sport1.sk"><display-name>Sport 1.sk</display-name></channel>
+  <channel id="PREMIERSPORT1.sk"><display-name>PREMIER SPORT 1.sk</display-name></channel>
+  <channel id="PREMIERSPORT3.sk"><display-name>PREMIER SPORT 3.sk</display-name></channel>
+  <channel id="NovaSport1.sk"><display-name>Nova Sport 1.sk</display-name></channel>
+  <channel id="NovaSport5.sk"><display-name>Nova Sport 5.sk</display-name></channel>
+  <channel id="HBO2.sk"><display-name>HBO 2.sk</display-name></channel>
+  <programme start="20261025060000 +0200" stop="20261025070000 +0200" channel="Sport1.sk"><title>Test</title></programme>
+</tv>

@@ -1,0 +1,168 @@
+// Autodetect regression test in a real browser (Chromium via Playwright).
+// Imports tests/fixtures/autodetect/playlist.m3u through the app's own import, serves the fixture
+// EPG files instead of open-epg.com (all other network is blocked), runs Autodetekcia and compares
+// every row with tests/fixtures/autodetect/expected.json. Then checks the channel library:
+// saved mappings per country, backup restore, stream filter and row selection.
+// Usage: npm run verify:browser   (skips with exit 0 when Playwright is not installed)
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const zlib = require('zlib');
+
+let chromium;
+try { ({ chromium } = require('playwright')); } catch {
+  console.log('SKIP verify:browser — Playwright is not installed (npm i -D playwright && npx playwright install chromium)');
+  process.exit(0);
+}
+
+const root = path.resolve(__dirname, '..');
+const fixtures = path.join(root, 'tests/fixtures/autodetect');
+const expected = JSON.parse(fs.readFileSync(path.join(fixtures, 'expected.json'), 'utf8'));
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png' };
+let failed = false;
+const ok = (m) => console.log(`OK ${m}`);
+const fail = (m) => { failed = true; console.error(`FAIL ${m}`); };
+
+const server = http.createServer((req, res) => {
+  const url = new URL(req.url, 'http://x');
+  let file = path.join(root, decodeURIComponent(url.pathname));
+  if (url.pathname.endsWith('/')) file = path.join(file, 'index.html');
+  if (!file.startsWith(root) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); return res.end(); }
+  res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream' });
+  fs.createReadStream(file).pipe(res);
+});
+
+const check = (condition, message, got) => (condition ? ok(message) : fail(`${message} (got ${JSON.stringify(got)})`));
+
+async function verifyLibrary(context, origin, errors) {
+  const page = await context.newPage();
+  page.setDefaultTimeout(10000);
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('dialog', (d) => d.accept());
+  const store = (key = 'iptv-channels') => page.evaluate((k) => JSON.parse(localStorage.getItem(k) || 'null'), key);
+  // Start the app with the given localStorage content
+  const open = async (data) => {
+    await page.goto(origin + '/');
+    await page.evaluate((entries) => {
+      localStorage.clear();
+      for (const [key, value] of entries) localStorage.setItem(key, JSON.stringify(value));
+    }, Object.entries(data));
+    await page.reload();
+    await page.waitForSelector('#app[data-v-app]');
+  };
+  const channel = (id, name, extra = {}) => ({ id, name, tvg_id: '', tvg_name: '', tvg_logo: '', tvg_url: '', group_title: '', url: `https://stream.test/${id}`, is_active: true, ...extra });
+
+  // Saved mappings: per country, and with the ids of the current EPG file
+  await open({
+    'iptv-channels': [channel('cz', 'Nova Sport 5', { tvg_id: 'NovaSport5.cz' }), channel('sk', 'Markíza Klasik'), channel('old', 'JOJ', { tvg_id: 'JOJ HD.sk', tvg_url: 'https://www.open-epg.com/files/slovakia1.xml' })],
+    'iptv-confirmed-mappings': {
+      'nova sport 5': { tvg_id: 'NovaSport5.sk', tvg_name: 'Nova Sport 5.sk', tvg_url: 'https://www.open-epg.com/files/slovakia.xml.gz' },
+      'markiza klasik': { tvg_id: 'Markíza Klasik.sk', tvg_name: 'Moja Klasik', tvg_url: '' },
+    },
+  });
+  await page.click('.tool-btn-primary');
+  await page.waitForFunction(() => document.querySelectorAll('.auto-detect-table tbody tr').length >= 3, null, { timeout: 15000 });
+  await page.waitForTimeout(300);
+  await page.click('.auto-detect-footer .btn-primary');
+  await page.waitForTimeout(100);
+  const mapped = Object.fromEntries((await store()).map((c) => [c.id, c]));
+  check(mapped.cz.tvg_id === 'NovaSport5.cz' && /czech/.test(mapped.cz.tvg_url), 'a mapping saved for the SK channel is not used for the CZ one', mapped.cz);
+  check(mapped.sk.tvg_id === 'MarkizaKlasik.sk' && mapped.sk.tvg_name === 'Moja Klasik', 'a saved mapping gets the id used by the current EPG file', mapped.sk);
+  check(mapped.old.tvg_id === 'JOJ.sk' && mapped.old.tvg_url === 'https://www.open-epg.com/files/slovakia.xml.gz', 'a channel with a removed EPG file moves to the merged one', mapped.old);
+
+  // Backup that does not fit into localStorage must not cost the user their channels
+  await open({ 'iptv-channels': [channel('mine', 'Môj kanál')] });
+  const backup = (count) => ({
+    name: 'backup.json', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({
+      app: 'iptv-playlist-generator', version: 1, activeProfile: 'default', confirmedMappings: {}, settings: {},
+      profiles: [{ id: 'default', name: '', channels: [channel('b1', 'Zo zálohy')] },
+        { id: 'p1', name: 'Druhý', channels: Array.from({ length: count }, (_, i) => channel(`c${i}`, `Kanál ${i}`, { tvg_logo: 'x'.repeat(300) })) }],
+    })),
+  });
+  const restore = async (count, message) => {
+    if (!(await page.$('.hdr-settings .menu-pop'))) await page.click('.hdr-settings .icon-btn');
+    await page.setInputFiles('input[type="file"][accept*="json"]', backup(count));
+    await page.waitForFunction((text) => document.querySelector('.toast')?.textContent.includes(text), message, { timeout: 10000 })
+      .catch(async () => fail(`no "${message}" message (got ${JSON.stringify(await page.textContent('.toast').catch(() => null))})`));
+  };
+  await restore(20000, 'nezmestí');
+  check((await store())?.[0]?.id === 'mine' && (await store('iptv-channels:p1')) === null, 'a backup that does not fit leaves the library unchanged', await store());
+  await restore(2, 'Záloha obnovená');
+  check((await store())?.[0]?.id === 'b1', 'a backup that fits is restored', await store());
+
+  // Changing the stream filter starts at page 1; deleted channels are not selected any more
+  await open({ 'iptv-channels': Array.from({ length: 150 }, (_, i) => channel(`s${i}`, `Kanál ${i}`, { stream_status: i < 2 ? 'ok' : undefined })) });
+  await page.click('button[aria-label="Next page"]');
+  await page.click('.tool-btn:has-text("Filter")');
+  await page.selectOption('#filter-stream', 'ok');
+  await page.keyboard.press('Escape');
+  const shown = await page.$$eval('.table-shell tbody tr input[type="checkbox"]', (e) => e.length);
+  check(shown === 2, 'the stream filter shows its channels from page 1', shown);
+  await page.click('.table-shell tbody tr:first-child input[type="checkbox"]');
+  check(await page.isVisible('.bulk-bar'), 'selecting a channel shows the bulk bar');
+  await page.click('.table-shell tbody tr:first-child .btn-danger');
+  await page.click('[aria-labelledby="delete-title"] .btn-danger');
+  await page.waitForTimeout(400);
+  check((await store()).length === 149 && !(await page.isVisible('.bulk-bar')), 'deleted channels do not stay selected', (await store()).length);
+  await page.close();
+}
+
+(async () => {
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const browser = await chromium.launch();
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });
+  await context.route('**/*', (route) => {
+    const url = decodeURIComponent(route.request().url());
+    const epg = url.match(/open-epg\.com\/files\/(slovakia|czech)\.xml\.gz/);
+    if (epg) return route.fulfill({ status: 200, contentType: 'application/gzip', body: zlib.gzipSync(fs.readFileSync(path.join(fixtures, `${epg[1]}.xml`))) });
+    if (/open-epg\.com/.test(url)) return route.fulfill({ status: 404, body: '' });
+    if (url.startsWith(origin)) return route.continue();
+    return route.abort('failed');
+  });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+
+  await page.goto(origin + '/');
+  await page.waitForSelector('#app[data-v-app]');
+  await page.click('.tool-btn:has-text("Import")');
+  await page.click('.menu-pop button:has-text("Playlist")');
+  await page.setInputFiles('input[type="file"][accept*=".m3u"]', path.join(fixtures, 'playlist.m3u'));
+  await page.waitForFunction(() => document.querySelectorAll('.table-shell tbody tr').length >= 12, null, { timeout: 5000 });
+
+  if (await page.$('.tool-btn-primary')) await page.click('.tool-btn-primary');
+  else { await page.click('.tool-btn:has-text("Úpravy")'); await page.click('.menu-pop button:has-text("Autodetekcia")'); }
+  await page.waitForFunction(() => document.querySelectorAll('.auto-detect-table tbody tr').length >= 12, null, { timeout: 15000 });
+  await page.waitForTimeout(300);
+
+  const rows = await page.$$eval('.auto-detect-table tbody tr', (trs) => trs
+    .filter((tr) => tr.querySelector('td:nth-child(2) .font-semibold'))
+    .map((tr) => ({
+      name: tr.querySelector('td:nth-child(2) .font-semibold').textContent.trim(),
+      tvgId: tr.querySelector('td:nth-child(3) .mono')?.textContent.trim() || null,
+      logo: tr.querySelector('td:nth-child(3) img')?.getAttribute('src') || null,
+    })));
+
+  for (const [name, want] of Object.entries(expected)) {
+    if (name.startsWith('_')) continue;
+    const row = rows.find((r) => r.name === name);
+    if (!row) { fail(`${name}: no autodetect row (rows: ${rows.map((r) => r.name).join(', ')})`); continue; }
+    const gotId = row.tvgId && row.tvgId !== '—' ? row.tvgId : null;
+    if (gotId === want.tvgId) ok(`${name}: TVG-ID ${gotId ?? 'not matched'}`);
+    else fail(`${name}: TVG-ID expected ${want.tvgId ?? 'no match'}, got ${gotId ?? 'no match'}`);
+    if (want.tvgId === null) continue;
+    const gotLogo = row.logo ? row.logo.replace(/^.*\/countries\//, '') : null;
+    if (gotLogo === want.logo) ok(`${name}: logo ${gotLogo ?? 'none'}`);
+    else fail(`${name}: logo expected ${want.logo ?? 'none'}, got ${row.logo ?? 'none'}`);
+  }
+  await verifyLibrary(context, origin, errors);
+
+  if (errors.length) fail(`page errors: ${errors.join(' | ')}`);
+  else ok('no page errors');
+
+  await browser.close();
+  server.close();
+  process.exit(failed ? 1 : 0);
+})().catch((error) => { console.error(error); process.exit(1); });

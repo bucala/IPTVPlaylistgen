@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tv generator-info-name="fixture (open-epg.com czech.xml.gz shape)">
+  <channel id="CT1.cz"><display-name>ČT1.cz</display-name></channel>
+  <channel id="NovaSport5.cz"><display-name>Nova Sport 5.cz</display-name></channel>
+  <channel id="OneplaySport1.cz"><display-name>Oneplay Sport 1.cz</display-name></channel>
+  <programme start="20261025060000 +0200" stop="20261025070000 +0200" channel="CT1.cz"><title>Test</title></programme>
+</tv>

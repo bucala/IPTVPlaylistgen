@@ -265,8 +265,8 @@ assert(
   'allows approved Open EPG TVG URLs'
 );
 assert(
-  allowedTvgUrl('https://raw.githubusercontent.com/globetvapp/epg/main/Slovakia/slovakia1.xml') === '',
-  'rejects Globe XML as a TVG URL while keeping it available for matching'
+  allowedTvgUrl('https://raw.githubusercontent.com/example/epg/main/guide.xml') === '',
+  'rejects an unknown EPG file as a TVG URL'
 );
 assert(
   exportableTvgUrl('http://example.test/custom.xml') === 'https://example.test/custom.xml',

@@ -101,6 +101,70 @@ async function verifyLibrary(context, origin, errors) {
   check((await store())[0].tvg_id === 'MarkizaKlasik.cz', 'a manually chosen Czech channel stays Czech', (await store())[0]);
   await context.unroute(czList);
 
+  // Matches do not wait for the logo database, and its arrival keeps what the user changed
+  const api = /iptv-org\.github\.io\/api\/(channels|logos)\.json/;
+  const apiData = {
+    channels: [{ id: 'JOJ.sk', name: 'JOJ' }, { id: 'LenApi.sk', name: 'Len Api Kanál' }],
+    logos: [{ channel: 'JOJ.sk', url: 'https://logo.test/joj.png' }, { channel: 'LenApi.sk', url: 'https://logo.test/api.png' }],
+  };
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  const serveApi = async (route) => {
+    await held;
+    await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(apiData[route.request().url().match(api)[1]]) }).catch(() => {});
+  };
+  await context.route(api, serveApi);
+  const names = () => page.$$eval('.auto-detect-table tbody tr td:nth-child(2) .font-semibold', (e) => e.map((x) => x.textContent));
+  const row = (name) => `.auto-detect-table tbody tr:has(td:nth-child(2) .font-semibold:text-is("${name}"))`;
+  await open({ 'iptv-channels': [channel('a', 'JOJ'), channel('b', 'Len Api Kanál'), channel('c', 'Markíza Klasik'), channel('d', 'Dajto')] });
+  await page.click('.tool-btn-primary');
+  await page.waitForSelector('.auto-detect-table tbody .font-semibold', { timeout: 5000 }).catch(() => {});
+  check((await names()).length === 4 && await page.isVisible('.logos-loading'), 'matches are shown while the logo database is still loading', await names());
+  await page.click(row('JOJ'));
+  await page.fill('.auto-detect-edit-grid input >> nth=1', 'Moje JOJ');
+  await page.uncheck(`${row('Dajto')} input[type="checkbox"]`);
+  const order = await names();
+  release();
+  await page.waitForSelector('.logos-loading', { state: 'detached', timeout: 5000 }).catch(() => {});
+  await page.waitForTimeout(100);
+  check(JSON.stringify(await names()) === JSON.stringify(order), 'rows stay in place when the logos arrive', await names());
+  check(await page.inputValue('.auto-detect-edit-grid input >> nth=1') === 'Moje JOJ' && !(await page.isChecked(`${row('Dajto')} input[type="checkbox"]`)), "the user's changes survive the arrival of the logos");
+  await page.click('.auto-detect-footer .btn-primary');
+  await page.waitForTimeout(100);
+  const late = Object.fromEntries((await store()).map((c) => [c.id, c]));
+  check(late.a.tvg_name === 'Moje JOJ' && late.a.tvg_id === 'JOJ.sk' && !late.d.tvg_id, 'the edited values are applied', late);
+  check(late.b.tvg_id === 'LenApi.sk' && late.b.tvg_logo === 'https://logo.test/api.png', 'a channel known only to the logo database is added later', late.b);
+  await context.unroute(api, serveApi);
+
+  // The same when the list is only being read
+  let releaseAgain;
+  const heldAgain = new Promise((resolve) => { releaseAgain = resolve; });
+  const serveLate = async (route) => {
+    await heldAgain;
+    await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(apiData[route.request().url().match(api)[1]]) }).catch(() => {});
+  };
+  await context.route(api, serveLate);
+  await open({ 'iptv-channels': [channel('x', 'Neexistujúci kanál'), channel('b', 'Len Api Kanál'), channel('a', 'JOJ')] });
+  await page.click('.tool-btn-primary');
+  await page.waitForSelector('.logos-loading', { timeout: 5000 });
+  const reading = await names();
+  releaseAgain();
+  await page.waitForSelector('.logos-loading', { state: 'detached', timeout: 5000 }).catch(() => {});
+  await page.waitForTimeout(100);
+  check(reading.length === 3 && JSON.stringify(await names()) === JSON.stringify(reading) && /LenApi\.sk/.test(await page.textContent('.auto-detect-table')), 'an untouched list does not jump when the logos arrive', [reading, await names()]);
+  await context.unroute(api, serveLate);
+
+  // With the logo database as the only source the window waits for it
+  await context.route(api, (route) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(apiData[route.request().url().match(api)[1]]) }));
+  const openEpg = /open-epg\.com/;
+  await context.route(openEpg, (route) => route.abort());
+  await open({ 'iptv-channels': [channel('b', 'Len Api Kanál')] });
+  await page.click('.tool-btn-primary');
+  await page.waitForSelector('.auto-detect-table tbody .font-semibold', { timeout: 15000 }).catch(() => {});
+  check(/LenApi\.sk/.test(await page.textContent('.auto-detect-table')), 'the logo database alone is enough for a match');
+  await context.unroute(openEpg);
+  await context.unroute(api);
+
   // The guide may spell the id differently than the channel
   await open({ 'iptv-channels': [channel('joj', 'JOJ', { tvg_id: 'JOJ.sk' })] });
   const stamp = (h) => new Date(Date.now() + h * 3600000).toISOString().replace(/[-:T]/g, '').slice(0, 14) + ' +0000';

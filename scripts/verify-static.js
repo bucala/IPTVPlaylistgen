@@ -72,11 +72,8 @@ for (const rel of ['index.html', 'www/index.html']) {
   if (/open-epg\.com\/files\/(?:slovakia|czech)\d/.test(html)) fail(`${rel} references a removed numbered open-epg.com file`);
   else ok(`${rel} does not reference removed numbered open-epg.com files`);
 
-  if (/epg-globe-sk[\s\S]{0,300}metadataOnly:\s*true/.test(html)) {
-    ok(`${rel} keeps Globe SK metadata-only`);
-  } else {
-    fail(`${rel} may copy Globe SK into TVG URL`);
-  }
+  if (/globetvapp\/epg|radoslavv\/epg/.test(html)) fail(`${rel} references an EPG source that no longer exists`);
+  else ok(`${rel} does not reference EPG sources that no longer exist`);
 
   if (/v-if="expandedRows\.has\(r\.ch\.id\)"/.test(html) && !/expandedRows\.has\(r\.ch\.id\)\s*&&\s*r\.score/.test(html)) {
     ok(`${rel} allows manual expansion for unmatched channels`);

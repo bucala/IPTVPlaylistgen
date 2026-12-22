@@ -9,6 +9,17 @@ Všetky významné zmeny v projekte sú dokumentované v tomto súbore.
 
 ## [Unreleased]
 
+### Rýchlejšia autodetekcia
+
+#### Changed
+- **Zhody bez čakania na logá** — výsledky sa zobrazia hneď po načítaní EPG a playlistov. Databáza log iptv-org sa doplní do otvoreného okna neskôr; upravené riadky, výber a poradie ostanú.
+
+#### Fixed
+- Sťahovanie zoznamu log nemalo časový limit a pri zaseknutom spojení mohlo okno zablokovať.
+
+#### Removed
+- Zdroje „Globe CZ“, „Globe SK“ a „CZ/SK EPG“: ich súbory na GitHube už neexistujú (chyba 404).
+
 ### Závislosti, Electron, Android a prístupnosť
 
 #### Fixed

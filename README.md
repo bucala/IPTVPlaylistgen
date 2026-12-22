@@ -215,12 +215,11 @@ Autodetekcia priradí každému kanálu z playlistu správne `tvg-id`, `tvg-name
 
 ### Zdroje EPG dát
 
-Aplikácia pracuje s dvoma typmi zdrojov:
-
 | Typ | Príklady | Popis |
 |-----|----------|-------|
 | **Open EPG XML** (`allowTvgUrl: true`) | `open-epg.com/files/slovakia.xml.gz`, `czech.xml.gz` | Plné XML s `<channel>` + `<programme>` (gzip, rozbalí sa v prehliadači). Poskytujú tvg-url aj metadáta. |
-| **Globe EPG XML** (`metadataOnly: true`) | `globetvapp/epg/Slovakia/slovakia1.xml` | Iba `<channel>` metadáta (streamujú sa len po prvý `<programme>`). Nepoužívajú sa ako tvg-url. |
+
+K nim sa dá pridať vlastná EPG adresa alebo súbor. Výsledky sa zobrazia hneď po načítaní EPG a playlistov; databáza log iptv-org (asi 14 MB po rozbalení) sa doplní do otvoreného okna neskôr a zmeny, ktoré si v ňom urobil, ostanú.
 
 Predvolene aktívne Open EPG zdroje: `slovakia.xml.gz` (~370 kanálov) a `czech.xml.gz` (~750 kanálov).
 

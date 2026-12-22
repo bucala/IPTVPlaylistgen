@@ -2,7 +2,8 @@
 // Imports tests/fixtures/autodetect/playlist.m3u through the app's own import, serves the fixture
 // EPG files instead of open-epg.com (all other network is blocked), runs Autodetekcia and compares
 // every row with tests/fixtures/autodetect/expected.json. Then checks the channel library:
-// saved mappings per country, backup restore, stream filter and row selection.
+// saved mappings per country, backup restore, stream filter, row selection, M3U/XSPF import and
+// export, and full browser storage.
 // Usage: npm run verify:browser   (skips with exit 0 when Playwright is not installed)
 const http = require('http');
 const fs = require('fs');
@@ -105,6 +106,64 @@ async function verifyLibrary(context, origin, errors) {
   await page.click('[aria-labelledby="delete-title"] .btn-danger');
   await page.waitForTimeout(400);
   check((await store()).length === 149 && !(await page.isVisible('.bulk-bar')), 'deleted channels do not stay selected', (await store()).length);
+
+  // Import: every stream is kept once, the summary counts what was left out
+  await open({});
+  const importText = async (text, name = 'list.m3u') => {
+    await page.click('.tool-btn:has-text("Import")');
+    await page.click('.menu-pop button:has-text("Playlist")');
+    await page.setInputFiles('input[type="file"][accept*=".m3u"]', { name, mimeType: 'text/plain', buffer: Buffer.from(text) });
+    await page.waitForTimeout(400);
+    return page.textContent('.toast').catch(() => '');
+  };
+  const exportText = async (format) => {
+    const [download] = await Promise.all([page.waitForEvent('download'),
+      page.click('.tool-btn:has-text("Export")').then(() => page.click(`.menu-pop button:has-text("${format}")`))]);
+    return fs.readFileSync(await download.path(), 'utf8');
+  };
+  const list = `#EXTM3U
+#KODIPROP:inputstream.adaptive.license_type=clearkey
+#EXTINF:-1 tvg-id="JOJ.sk" tvg-logo="https://l.test/a.png?x=1&y=2" group-title="Správy, šport" catchup="append" catchup-source="?utc={utc}" tvg-rec="7",JOJ & Plus, večer
+#EXTVLCOPT:http-user-agent=Test/1.0
+#EXTVLCOPT:network-caching=1000
+https://stream.test/joj
+#EXTINF:-1 tvg-id="JOJ.sk",JOJ záloha
+https://stream.test/joj-backup
+#EXTINF:-1 tvg-id="JOJ.sk",JOJ znova
+https://stream.test/joj
+#EXTINF:-1 radio="true",Rádio
+#EXTGRP:Rádiá
+https://stream.test/radio
+#EXTINF:-1,Plugin
+plugin://video/1
+`;
+  const summary = await importText(list);
+  const imported = await store();
+  check(imported.length === 3 && imported[1].name === 'JOJ záloha', 'a second stream with the same TVG-ID is kept, a repeated address is not', imported.map((c) => c.name));
+  check(/\b3 /.test(summary) && /1 preskočených/.test(summary) && /1 s nepodporovanou/.test(summary), 'the import summary counts duplicates and unsupported addresses', summary);
+  check(imported[2].group_title === 'Rádiá', '#EXTGRP sets the group', imported[2].group_title);
+  const strip = (channels) => channels.map(({ id, ...rest }) => Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== '' && v !== undefined)));
+  const m3u = await exportText('M3U');
+  check(!m3u.includes('&amp;') && m3u.includes('#KODIPROP:inputstream.adaptive.license_type=clearkey') && m3u.includes('#EXTVLCOPT:network-caching=1000'), 'M3U export has no XML entities and keeps player options', m3u);
+  const xspf = await exportText('XSPF');
+  for (const [name, text] of [['list.m3u', m3u], ['list.txt.m3u', xspf]]) {
+    await open({});
+    await importText(text, name);
+    const again = await store();
+    check(JSON.stringify(strip(again || [])) !== '[]' && strip(again).every((c, i) => Object.entries(strip(imported)[i]).every(([k, v]) => JSON.stringify(c[k]) === JSON.stringify(v))),
+      `${text === m3u ? 'M3U' : 'XSPF'} export and import give the same channels`, strip(again || []));
+  }
+  await open({});
+  check(/nenašli žiadne kanály/.test(await importText('<html><body>404</body></html>')), 'a file without channels says so');
+
+  // Full storage: the user is told, nothing is dropped from memory
+  await importText('#EXTM3U\n' + Array.from({ length: 20000 }, (_, i) => `#EXTINF:-1 tvg-logo="https://l.test/${'x'.repeat(200)}${i}.png",Kanál ${i}\nhttps://stream.test/${i}\n`).join(''));
+  check(await page.isVisible('.filter-bar-danger'), 'a failed save stays visible above the list');
+  await page.evaluate(() => { window.prompt = () => 'Nový'; });
+  await page.click('.hdr-settings .icon-btn');
+  await page.click('.profile-actions .btn-secondary');
+  await page.waitForTimeout(200);
+  check(/Profil sa nezmenil/.test(await page.textContent('.toast')) && (await store('iptv-profiles')) === null, 'unsaved channels are not dropped by switching the profile');
   await page.close();
 }
 

@@ -9,6 +9,19 @@ Všetky významné zmeny v projekte sú dokumentované v tomto súbore.
 
 ## [Unreleased]
 
+### Import, export a úložisko
+
+#### Fixed
+- **Plné úložisko prehliadača** — keď sa kanály nezmestia do `localStorage`, nad zoznamom ostane upozornenie s tlačidlom na zálohu a stránka sa pred zatvorením opýta. Predtým sa zobrazilo „Importovaných…“ a kanály po obnovení stránky zmizli. Profil sa v takom prípade neprepne.
+- **Záložné streamy** — kanál s inou adresou a rovnakým TVG-ID sa už pri importe nezahodí; opakovaná adresa v jednom súbore sa importuje raz.
+- **`&amp;` v M3U** — export M3U už nezapisuje XML entity do názvov, skupín a adries log; import ich zo starších exportov prevedie späť.
+- **Čiarka v atribúte** — `group-title="Filmy, seriály"` už nepokazí názov kanála.
+- **Zachované údaje** — `catchup-source`, `tvg-rec`, `radio`, `#EXTGRP`, `#KODIPROP` a ďalšie `#EXTVLCOPT` prežijú import aj export; XSPF obsahuje aj TVG URL, User-Agent a Referrer.
+- **Súhrn importu** — ukáže aj počet nepodporovaných adries; súbor bez kanálov ohlási chybu namiesto „Importovaných 0“. Typ playlistu sa určí podľa obsahu.
+
+#### Added
+- Podpora adries `srt://`, `mms://`, `mmsh://`, `rtmpe://` a `rtsps://`.
+
 ### EPG zdroje open-epg.com
 
 #### Fixed

@@ -96,7 +96,7 @@ for (const rel of ['index.html', 'www/index.html']) {
     fail(`${rel} does not consistently raise EPG XML source limit to 10`);
   }
 
-  if (/url-tvg=/.test(html) && /x-tvg-url=/.test(html)) {
+  if (/m3uAttr\('url-tvg'/.test(html) && /m3uAttr\('x-tvg-url'/.test(html)) {
     ok(`${rel} exports EPG URLs in the M3U header`);
   } else {
     fail(`${rel} does not export EPG URLs in the M3U header`);

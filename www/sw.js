@@ -1,5 +1,5 @@
 // Bump CACHE_NAME whenever this file or the precached app shell changes.
-const CACHE_NAME = 'iptv-playlistgen-v5-cache';
+const CACHE_NAME = 'iptv-playlistgen-v6-cache';
 // v1–v4 served index.html cache-first, so their clients never received new deploys.
 const LEGACY_SHELL_CACHE = /^iptv-playlistgen-v[1-4]-cache$/;
 const VUE_RUNTIME = 'vendor/vue-3.5.44.global.prod.js';
@@ -46,7 +46,9 @@ async function cacheFirst(request) {
   const cached = await cache.match(request);
   if (cached) return cached;
   const response = await fetch(request);
-  if (response.ok) await cache.put(request, response.clone());
+  // A missing file is answered with index.html (_redirects); never keep that as the script
+  const isHtml = (response.headers.get('Content-Type') || '').includes('text/html');
+  if (response.ok && !isHtml) await cache.put(request, response.clone());
   return response;
 }
 

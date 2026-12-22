@@ -9,6 +9,21 @@ Všetky významné zmeny v projekte sú dokumentované v tomto súbore.
 
 ## [Unreleased]
 
+### Závislosti, Electron, Android a prístupnosť
+
+#### Fixed
+- **Bezpečnosť závislostí** — `npm audit` hlási 0 zraniteľností (predtým 14, všetky v nástrojoch na zostavenie). Electron 42 → 45.
+- **Electron** — odkazy sa otvoria v systémovom prehliadači, okno neopustí aplikáciu a platí v ňom rovnaká CSP ako na webe.
+- **Android** — export a záloha sa ponúknu cez systémové zdieľanie; WebView sťahovanie súborov ignoruje.
+- **Čitateľnosť** — text tlačidiel, štítkov kvality a stavov má vo všetkých piatich témach kontrast aspoň 4,5 : 1.
+- **Klávesnica a čítačky** — triedenie stĺpcov klávesnicou, popísané zaškrtávacie polia, preložené popisy; fokus ostáva v otvorenom okne a po zatvorení sa vráti na pôvodné tlačidlo.
+- **Enigma2** — v adrese streamu sa kódujú všetky dvojbodky (`http%3a//`).
+- **Ikony** — PNG pre iOS a inštaláciu PWA.
+- **Service worker** si už neuloží `index.html` namiesto chýbajúceho skriptu.
+
+#### Removed
+- Zdroj „EPG index“ (`guides.json`): pri každej autodetekcii sťahoval 26 MB a pre SK/CZ kanály neobsahuje žiadnu adresu EPG.
+
 ### Presnosť autodetekcie
 
 #### Fixed

@@ -8,8 +8,7 @@ const copies = [
   ['sw.js', 'www/sw.js'],
   ['_headers', 'www/_headers'],
   ['_redirects', 'www/_redirects'],
-  ['icons/icon.svg', 'www/icons/icon.svg'],
-  ['icons/icon.png', 'www/icons/icon.png'],
+  ...fs.readdirSync(path.join(root, 'icons')).map((name) => [`icons/${name}`, `www/icons/${name}`]),
   // vendored runtime libraries (vendor/vue-x.y.z.global.prod.js)
   ...fs.readdirSync(path.join(root, 'vendor'))
     .filter((name) => name.endsWith('.js'))

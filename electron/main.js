@@ -1,4 +1,4 @@
-const { app, BrowserWindow } = require('electron');
+const { app, BrowserWindow, shell } = require('electron');
 const path = require('path');
 
 function createWindow() {
@@ -14,6 +14,15 @@ function createWindow() {
       contextIsolation: true,
       sandbox: true,
     },
+  });
+
+  // The window only ever shows the app; web links open in the system browser
+  const openOutside = (url) => { if (/^https?:\/\//i.test(url)) shell.openExternal(url); };
+  win.webContents.setWindowOpenHandler(({ url }) => { openOutside(url); return { action: 'deny' }; });
+  win.webContents.on('will-navigate', (event) => {
+    if (event.url === win.webContents.getURL()) return; // reload
+    event.preventDefault();
+    openOutside(event.url);
   });
 
   win.loadFile(path.join(__dirname, '..', 'index.html'));

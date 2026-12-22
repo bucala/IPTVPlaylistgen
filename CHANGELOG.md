@@ -9,6 +9,14 @@ Všetky významné zmeny v projekte sú dokumentované v tomto súbore.
 
 ## [Unreleased]
 
+### Presnosť autodetekcie
+
+#### Fixed
+- **Krajina v názve** — `CZ: Nova Sport 1`, `|SK| JOJ`, `HBO 2 CZ HD` alebo `AXN (SK)` dostanú kanál správnej krajiny. Predtým sa označenie pri importe odstránilo a vyhral slovenský kanál. Krajina z názvu sa uloží do `tvg-country`.
+- **EPG adresa sa neháda** — kanál, ktorý nie je v žiadnom načítanom EPG súbore, už nedostane adresu súboru, v ktorom chýba. Vlastné EPG kanála ostane spolu s jeho TVG-ID.
+- **Druhá krajina** — zálohové hľadanie v EPG už neponúkne slovenskému kanálu český zdroj (a naopak).
+- **Teraz beží** — program sa zobrazí aj vtedy, keď EPG píše ID inak než playlist (`JOJ HD.sk` a `JOJ.sk`).
+
 ### Import, export a úložisko
 
 #### Fixed

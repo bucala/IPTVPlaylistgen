@@ -71,6 +71,29 @@ async function verifyLibrary(context, origin, errors) {
   check(mapped.sk.tvg_id === 'MarkizaKlasik.sk' && mapped.sk.tvg_name === 'Moja Klasik', 'a saved mapping gets the id used by the current EPG file', mapped.sk);
   check(mapped.old.tvg_id === 'JOJ.sk' && mapped.old.tvg_url === 'https://www.open-epg.com/files/slovakia.xml.gz', 'a channel with a removed EPG file moves to the merged one', mapped.old);
 
+  // Country marked in the name, the channel's own EPG, and no guessed EPG address
+  await open({ 'iptv-channels': [
+    channel('cz', 'CZ: Nova Sport 5'), channel('sk', 'SK: Oneplay Sport 1'), channel('none', 'Neexistujúci kanál'),
+    channel('own', 'Môj', { tvg_id: 'Môj kanál.sk', tvg_url: 'https://my.epg/own.xml' }),
+  ] });
+  await page.click('.tool-btn-primary');
+  await page.waitForFunction(() => document.querySelectorAll('.auto-detect-table tbody tr').length >= 4, null, { timeout: 15000 });
+  await page.waitForTimeout(300);
+  await page.click('.auto-detect-footer .btn-primary');
+  await page.waitForTimeout(100);
+  const marked = Object.fromEntries((await store()).map((c) => [c.id, c]));
+  check(marked.cz.tvg_id === 'NovaSport5.cz' && /czech/.test(marked.cz.tvg_url), 'a "CZ:" name gets the Czech channel', marked.cz);
+  check(!/\.cz$/.test(marked.sk.tvg_id) && !/czech/.test(marked.sk.tvg_url), 'a "SK:" name never gets a Czech channel', marked.sk);
+  check(!marked.none.tvg_id && !marked.none.tvg_url, 'an unknown channel gets no guessed EPG address', marked.none);
+  check(marked.own.tvg_id === 'Môj kanál.sk' && marked.own.tvg_url === 'https://my.epg/own.xml', "a channel's own EPG and id are kept", marked.own);
+
+  // The guide may spell the id differently than the channel
+  await open({ 'iptv-channels': [channel('joj', 'JOJ', { tvg_id: 'JOJ.sk' })] });
+  const stamp = (h) => new Date(Date.now() + h * 3600000).toISOString().replace(/[-:T]/g, '').slice(0, 14) + ' +0000';
+  await page.setInputFiles('input[accept*="xmltv"]', { name: 'g.xml', mimeType: 'text/xml', buffer: Buffer.from(`<tv><channel id="JOJ HD.sk"><display-name>JOJ HD</display-name></channel><programme channel="JOJ HD.sk" start="${stamp(-1)}" stop="${stamp(1)}"><title>Noviny</title></programme></tv>`) });
+  await page.waitForTimeout(300);
+  check(/Noviny/.test(await page.textContent('.table-shell tbody')), 'the current programme is shown for "JOJ HD.sk" and "JOJ.sk"');
+
   // Backup that does not fit into localStorage must not cost the user their channels
   await open({ 'iptv-channels': [channel('mine', 'Môj kanál')] });
   const backup = (count) => ({

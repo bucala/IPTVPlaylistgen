@@ -1249,7 +1249,7 @@
                   </div>
                 </label>
               </template>
-              <span v-if="enrichmentLoaded" class="text-xs flex items-center gap-1 ml-auto flex-shrink-0" style="color:var(--success-text)">
+              <span v-if="enrichmentLoaded && !logosLoading" class="text-xs flex items-center gap-1 ml-auto flex-shrink-0" style="color:var(--success-text)">
                 <span v-html="icon('check', 10)"></span>{{ t('autoDetectEnrichLoaded') }}
               </span>
             </div>
@@ -1472,6 +1472,9 @@
         <!-- ── Footer ── -->
         <div class="mt-3 pt-3" style="border-top:1px solid var(--sep);flex-shrink:0">
           <div class="flex items-center gap-3 flex-wrap auto-detect-footer">
+            <span v-if="logosLoading && !sourceLoading" class="text-xs flex items-center gap-1 logos-loading" role="status" style="color:var(--text3)">
+              <span v-html="icon('refresh', 12)"></span>{{ t('autoDetectLogosLoading') }}
+            </span>
             <!-- Coverage inline -->
             <template v-if="sourceLoaded && autoDetectSummary.total > 0">
               <span class="text-xs" style="color:var(--primary)">TVG-ID <strong>{{ autoDetectFieldStats.tvgIdPct }}%</strong></span>
@@ -1573,9 +1576,6 @@ const EPG_INDEX_MATCH_RANKS = new WeakMap()
 
 const ENRICHMENT_SOURCES = [
   { id: 'logo-api',    label: 'Logá (API)',    detail: 'iptv-org/api channels (CC0)',     type: 'logo',    url: 'https://iptv-org.github.io/api/channels.json' },
-  { id: 'epg-globe-cz',label: 'Globe CZ',      detail: 'globetvapp/epg Czech XMLTV (iba párovanie)',    type: 'epg-xml', url: 'https://raw.githubusercontent.com/globetvapp/epg/main/Czech/czech1.xml', metadataOnly: true },
-  { id: 'epg-globe-sk',label: 'Globe SK',      detail: 'globetvapp/epg Slovakia XMLTV (iba párovanie)', type: 'epg-xml', url: 'https://raw.githubusercontent.com/globetvapp/epg/main/Slovakia/slovakia1.xml', metadataOnly: true },
-  { id: 'epg-radoslavv',label:'CZ/SK EPG',     detail: 'radoslavv/epg guide.xml (iba párovanie)',       type: 'epg-xml', url: 'https://raw.githubusercontent.com/radoslavv/epg/master/guide.xml', metadataOnly: true },
   { id: 'epg-open-sk', label:'Open EPG SK',    detail: 'open-epg.com Slovakia XMLTV',  type: 'epg-xml', url: 'https://www.open-epg.com/files/slovakia.xml.gz', allowTvgUrl: true },
   { id: 'epg-open-cz', label:'Open EPG CZ',    detail: 'open-epg.com Czech XMLTV',     type: 'epg-xml', url: 'https://www.open-epg.com/files/czech.xml.gz', allowTvgUrl: true },
 ]
@@ -1941,6 +1941,8 @@ const app = createApp({
         autoDetectUseSuggested:  'Navrhnuté',
         autoDetectEnrichWith:    'Obohatiť z:',
         autoDetectEnrichLoaded:  'Index načítaný',
+        autoDetectLogosLoading:  'Ďalšie logá sa ešte načítavajú…',
+        autoDetectLogosFailed:   'Databáza log je nedostupná, zhody z EPG platia',
         deleteSelected:      'Vymazať',
         confirmDeleteSel:    'Naozaj vymazať {n} vybraných kanálov?',
         channelsDeletedN:    'Vymazaných {n} kanálov',
@@ -2209,6 +2211,8 @@ const app = createApp({
         autoDetectUseSuggested:  'Use suggested',
         autoDetectEnrichWith:    'Enrich with:',
         autoDetectEnrichLoaded:  'Index loaded',
+        autoDetectLogosLoading:  'More logos are still loading…',
+        autoDetectLogosFailed:   'The logo database is unavailable, the EPG matches are valid',
         deleteSelected:      'Delete',
         confirmDeleteSel:    'Delete {n} selected channels?',
         channelsDeletedN:    'Deleted {n} channels',
@@ -2266,9 +2270,9 @@ const app = createApp({
     const apiNormMap                = ref(new Map()) // normName/collapsed → {id, name, logo}
     const enrichmentLoading         = ref(false)
     const enrichmentLoaded          = ref(false)
+    const logosLoading              = ref(false)   // matches are already shown, the logo database is still on its way
     const enrichmentSelectedSources = reactive(new Set([
-      'logo-api', 'epg-globe-sk',
-      'epg-open-sk', 'epg-open-cz',
+      'logo-api', 'epg-open-sk', 'epg-open-cz',
     ]))
 
     let autoDetectSearchEntries = []
@@ -2724,6 +2728,7 @@ const app = createApp({
     function triggerImport() { modal.import = true }
 
     const MAX_FILE_SIZE = 50 * 1024 * 1024  // 50 MB
+    const LOGO_FETCH_TIMEOUT = 60000
     const EPG_FETCH_TIMEOUT = 20000
     const EPG_PROXY_ORIGIN  = 'https://iptvplaylistgen.pages.dev'  // serves functions/epg-proxy.js
 
@@ -3517,10 +3522,10 @@ const app = createApp({
       return null
     }
 
-    // Returns labels of the sources that could not be loaded
-    async function fetchEnrichmentIndexes() {
+    // Channel lists of the selected EPG files. Returns labels of the sources that could not be loaded
+    async function fetchEpgIndexes() {
       const sources = [
-        ...ENRICHMENT_SOURCES.filter(s => enrichmentSelectedSources.has(s.id)),
+        ...ENRICHMENT_SOURCES.filter(s => s.type === 'epg-xml' && enrichmentSelectedSources.has(s.id)),
         ...customEpgSources.value,
       ]
       if (sources.length === 0) { enrichmentLoaded.value = true; return [] }
@@ -3529,99 +3534,31 @@ const app = createApp({
       const failed = []
       await Promise.all(sources.map(async src => {
         try {
-          if (src.type === 'epg-xml') {
-            const text = await fetchEpgXmlHead(src.url)
-            if (text === null) { failed.push(src.label || src.url); return }
-            const canProvideTvgUrl = src.metadataOnly !== true
-            const sourceTvgUrl = canProvideTvgUrl ? (allowedTvgUrl(src.url) || exportableTvgUrl(src.url)) : ''
-            let m
-            const blockRe = /<channel\s+id="([^"]+)"[^>]*>([\s\S]*?)<\/channel>/g
-            while ((m = blockRe.exec(text)) !== null) {
-              const id = decodeXmlText(m[1])
-              if (sourceTvgUrl) putEpgSourceIndex(id, id, sourceTvgUrl, epgXmlIndex.value, epgNameIndex.value, epgXmlChannelIdIndex.value, epgNameChannelIdIndex.value, epgXmlDisplayNameIndex.value, epgNameDisplayNameIndex.value)
-              const displayNames = []
-              let dm
-              const displayRe = /<display-name[^>]*>([\s\S]*?)<\/display-name>/g
-              while ((dm = displayRe.exec(m[2])) !== null) {
-                const displayName = decodeXmlText(dm[1].replace(/<[^>]*>/g, ''))
-                if (displayName.trim()) displayNames.push(displayName)
-                if (sourceTvgUrl) putEpgSourceIndex(id, displayName, sourceTvgUrl, epgXmlIndex.value, epgNameIndex.value, epgXmlChannelIdIndex.value, epgNameChannelIdIndex.value, epgXmlDisplayNameIndex.value, epgNameDisplayNameIndex.value)
-              }
-              const iconMatch = m[2].match(/<icon[^>]+src="([^"]+)"/i)
-              epgMetadataEntries.value.push({
-                name: displayNames[0] || id,
-                tvg_name: displayNames[0] || id,
-                tvg_id: id,
-                tvg_logo: iconMatch?.[1] || '',
-                tvg_url: sourceTvgUrl,
-                sourceId: src.id || 'epg-xml',
-              })
+          const text = await fetchEpgXmlHead(src.url)
+          if (text === null) { failed.push(src.label || src.url); return }
+          const sourceTvgUrl = allowedTvgUrl(src.url) || exportableTvgUrl(src.url)
+          let m
+          const blockRe = /<channel\s+id="([^"]+)"[^>]*>([\s\S]*?)<\/channel>/g
+          while ((m = blockRe.exec(text)) !== null) {
+            const id = decodeXmlText(m[1])
+            if (sourceTvgUrl) putEpgSourceIndex(id, id, sourceTvgUrl, epgXmlIndex.value, epgNameIndex.value, epgXmlChannelIdIndex.value, epgNameChannelIdIndex.value, epgXmlDisplayNameIndex.value, epgNameDisplayNameIndex.value)
+            const displayNames = []
+            let dm
+            const displayRe = /<display-name[^>]*>([\s\S]*?)<\/display-name>/g
+            while ((dm = displayRe.exec(m[2])) !== null) {
+              const displayName = decodeXmlText(dm[1].replace(/<[^>]*>/g, ''))
+              if (displayName.trim()) displayNames.push(displayName)
+              if (sourceTvgUrl) putEpgSourceIndex(id, displayName, sourceTvgUrl, epgXmlIndex.value, epgNameIndex.value, epgXmlChannelIdIndex.value, epgNameChannelIdIndex.value, epgXmlDisplayNameIndex.value, epgNameDisplayNameIndex.value)
             }
-            return
-          }
-          const jsonCtrl = new AbortController()
-          const jsonTimer = setTimeout(() => jsonCtrl.abort(), 15000)
-          const res = await fetch(src.url, { signal: jsonCtrl.signal }).finally(() => clearTimeout(jsonTimer))
-          if (!res.ok) throw new Error('HTTP ' + res.status)
-          const data = await res.json()
-          if (src.type === 'logo') {
-            // iptv-org/api channels.json + logos.json. Keep SK/CZ IDs first to avoid global false positives.
-            const byName = {}, byId = {}, byMetaId = {}, nMap = new Map()
-            const byNameCountry = {}
-            const putLogoName = (key, id, logo) => {
-              if (!key || !logo) return
-              const preferred = isPreferredTvgId(id)
-              if (!byName[key] || (preferred && !byNameCountry[key])) {
-                byName[key] = logo
-                byNameCountry[key] = preferred
-              }
-            }
-            const addToNMap = (key, entry) => {
-              if (!nMap.has(key)) nMap.set(key, [])
-              nMap.get(key).push(entry)
-              const kc = key.replace(/\s+/g, '')
-              if (kc !== key) {
-                if (!nMap.has(kc)) nMap.set(kc, [])
-                nMap.get(kc).push(entry)
-              }
-            }
-            const logoById = {}
-            try {
-              const logoRes = await fetch('https://iptv-org.github.io/api/logos.json', { signal: jsonCtrl.signal })
-              if (logoRes.ok) {
-                for (const item of await logoRes.json()) {
-                  const url = item.url || item.logo || ''
-                  const ids = Array.isArray(item.channels) ? item.channels : [item.channel || item.id]
-                  for (const rawId of ids) {
-                    const id = (rawId || '').toLowerCase()
-                    if (id && url && !logoById[id]) logoById[id] = url
-                  }
-                }
-              }
-            } catch {}
-            for (const ch of data) {
-              const idLow = (ch.id || '').toLowerCase()
-              const logo = ch.logo || logoById[idLow] || ''
-              if (ch.id && logo) byId[idLow] = logo
-              if (ch.id) byMetaId[idLow] = { id: ch.id, name: ch.name || '', logo }
-              const entry = { id: ch.id || '', name: ch.name, logo }
-              const key = normName(ch.name)
-              if (key) {
-                putLogoName(key, ch.id, logo)
-                addToNMap(key, entry)
-              }
-              for (const alt of (ch.alt_names || [])) {
-                const akey = normName(alt)
-                if (akey) {
-                  putLogoName(akey, ch.id, logo)
-                  addToNMap(akey, entry)
-                }
-              }
-            }
-            logoChannelIndex.value   = byName
-            logoChannelIndexById.value = byId
-            apiChannelMetaById.value = byMetaId
-            apiNormMap.value         = nMap
+            const iconMatch = m[2].match(/<icon[^>]+src="([^"]+)"/i)
+            epgMetadataEntries.value.push({
+              name: displayNames[0] || id,
+              tvg_name: displayNames[0] || id,
+              tvg_id: id,
+              tvg_logo: iconMatch?.[1] || '',
+              tvg_url: sourceTvgUrl,
+              sourceId: src.id || 'epg-xml',
+            })
           }
         } catch (e) {
           failed.push(src.label || src.url)
@@ -3633,14 +3570,76 @@ const app = createApp({
       return failed
     }
 
+    // iptv-org logo and name database. It is large, so the matches do not wait for it.
+    async function fetchLogoIndexes(src) {
+      const fetchJson = async url => JSON.parse(await fetchTextWithLimit(url, { timeout: LOGO_FETCH_TIMEOUT }))
+      const [data, logos] = await Promise.all([
+        fetchJson(src.url),
+        fetchJson('https://iptv-org.github.io/api/logos.json').catch(e => {
+          console.warn('[autodetect] logo list failed:', e?.message || e)
+          return []
+        }),
+      ])
+      // iptv-org/api channels.json + logos.json. Keep SK/CZ IDs first to avoid global false positives.
+      const byName = {}, byId = {}, byMetaId = {}, nMap = new Map()
+      const byNameCountry = {}
+      const putLogoName = (key, id, logo) => {
+        if (!key || !logo) return
+        const preferred = isPreferredTvgId(id)
+        if (!byName[key] || (preferred && !byNameCountry[key])) {
+          byName[key] = logo
+          byNameCountry[key] = preferred
+        }
+      }
+      const addToNMap = (key, entry) => {
+        if (!nMap.has(key)) nMap.set(key, [])
+        nMap.get(key).push(entry)
+        const kc = key.replace(/\s+/g, '')
+        if (kc !== key) {
+          if (!nMap.has(kc)) nMap.set(kc, [])
+          nMap.get(kc).push(entry)
+        }
+      }
+      const logoById = {}
+      for (const item of logos) {
+        const url = item.url || item.logo || ''
+        const ids = Array.isArray(item.channels) ? item.channels : [item.channel || item.id]
+        for (const rawId of ids) {
+          const id = (rawId || '').toLowerCase()
+          if (id && url && !logoById[id]) logoById[id] = url
+        }
+      }
+      for (const ch of data) {
+        const idLow = (ch.id || '').toLowerCase()
+        const logo = ch.logo || logoById[idLow] || ''
+        if (ch.id && logo) byId[idLow] = logo
+        if (ch.id) byMetaId[idLow] = { id: ch.id, name: ch.name || '', logo }
+        const entry = { id: ch.id || '', name: ch.name, logo }
+        const key = normName(ch.name)
+        if (key) {
+          putLogoName(key, ch.id, logo)
+          addToNMap(key, entry)
+        }
+        for (const alt of (ch.alt_names || [])) {
+          const akey = normName(alt)
+          if (akey) {
+            putLogoName(akey, ch.id, logo)
+            addToNMap(akey, entry)
+          }
+        }
+      }
+      return { byName, byId, byMetaId, nMap }
+    }
+
     async function fetchAndRunAutoDetect() {
-      const runId = ++_fetchRunId
       const urls = [
         ...IPTV_SOURCES.filter(s => autoDetectSelectedSources.has(s.id)),
         ...(autoDetectCustomUrl.value.trim() ? [{ id: 'custom', url: autoDetectCustomUrl.value.trim() }] : [])
       ]
       const hasEnrichment = ENRICHMENT_SOURCES.some(s => enrichmentSelectedSources.has(s.id)) || customEpgSources.value.length > 0
+      const logoSource = ENRICHMENT_SOURCES.find(s => s.type === 'logo' && enrichmentSelectedSources.has(s.id))
       if (urls.length === 0 && !hasEnrichment) { showToast(t('autoDetectNoSources')); return }
+      const runId = ++_fetchRunId
       sourceLoading.value = true
       sourceLoaded.value  = false
       sourceIndex.value   = []
@@ -3660,6 +3659,8 @@ const app = createApp({
       apiChannelMetaById.value     = {}
       apiNormMap.value           = new Map()
       enrichmentLoaded.value     = false
+      logosLoading.value         = !!logoSource
+      const logosDone = logoSource ? loadLogos(logoSource, runId) : null
       try {
         const all = []
         const failed = []
@@ -3675,12 +3676,18 @@ const app = createApp({
               console.warn('[autodetect] playlist source failed:', url, e?.message || e)
             }
           })),
-          fetchEnrichmentIndexes(),
+          fetchEpgIndexes(),
         ])
         if (runId !== _fetchRunId) return
         failed.push(...enrichmentFailed)
         sourceIndex.value = all
         rebuildAutoDetectSearchIndex()
+        // Nothing to match against yet: the logo database is the only source left
+        if (!autoDetectSearchEntries.length && logosDone) {
+          await logosDone
+          if (runId !== _fetchRunId) return
+        }
+        if (logoSource && !logosLoading.value && !apiNormMap.value.size) failed.push(logoSource.label)
         sourceLoaded.value = true
         const failedLabel = failed.length > 3 ? `${failed.slice(0, 3).join(', ')} +${failed.length - 3}` : failed.join(', ')
         showToast(failed.length
@@ -3692,6 +3699,27 @@ const app = createApp({
         showToast(t('autoDetectFailed'))
       }
       finally { sourceLoading.value = false }
+    }
+
+    // Adds logos (and names known only to iptv-org) to the matches once the database arrives
+    async function loadLogos(source, runId) {
+      let indexes = null
+      try { indexes = await fetchLogoIndexes(source) } catch (e) {
+        console.warn('[autodetect] logo source failed:', source.url, e?.message || e)
+      }
+      if (runId !== _fetchRunId) return   // a newer run loads its own
+      logosLoading.value = false
+      if (!indexes) {
+        if (!sourceLoading.value) showToast(t('autoDetectLogosFailed'))   // otherwise listed with the other sources
+        return
+      }
+      logoChannelIndex.value     = indexes.byName
+      logoChannelIndexById.value = indexes.byId
+      apiChannelMetaById.value   = indexes.byMetaId
+      apiNormMap.value           = indexes.nMap
+      rebuildAutoDetectSearchIndex()
+      // With the window closed, openAutoDetect() computes the suggestions again
+      if (sourceLoaded.value && modal.autoDetect) refreshAutoDetect()
     }
 
     function toggleAutoDetectSource(id, checked) {
@@ -4526,6 +4554,29 @@ const app = createApp({
           editId, editName, editLogo, editTvgUrl,
         }
       }).sort((a, b) => b.score - a.score)
+      for (const r of autoDetectResults.value) r.computed = autoDetectEdits(r)
+    }
+
+    const autoDetectEdits = r => JSON.stringify([!!r.selected, r.editId, r.editName, r.editLogo, r.editTvgUrl])
+
+    // Recompute the suggestions without losing what the user has already changed in the window
+    function refreshAutoDetect() {
+      const before = autoDetectResults.value
+      runAutoDetect()
+      const fresh = new Map(autoDetectResults.value.map(r => [r.ch.id, r]))
+      let inUse = expandedRows.size > 0
+      for (const old of before) {
+        const r = fresh.get(old.ch.id)
+        if (!r || autoDetectEdits(old) === old.computed) continue
+        inUse = true
+        const logo = old.editLogo === old.suggestedLogo && old.editId === r.editId ? r.editLogo : old.editLogo
+        Object.assign(r, {
+          selected: old.selected, score: old.score, reason: old.reason,
+          editId: old.editId, editName: old.editName, editTvgUrl: old.editTvgUrl, editLogo: logo,
+        })
+      }
+      // Rows must not move under the user's hands
+      if (inUse) autoDetectResults.value = before.map(old => fresh.get(old.ch.id)).filter(Boolean)
     }
 
     // Saved mappings are kept per name and country: "Nova Sport 5" mapped to the SK guide
@@ -4784,7 +4835,7 @@ const app = createApp({
       autoDetectResults, autoDetectFilter, autoDetectPrefilter, autoDetectMode,
       autoDetectCustomUrl, customEpgUrl, customEpgSources, autoDetectSelectedSources, sourceLoading, sourceLoaded, expandedRows,
       sourcesPanelOpen, sourcesPanelSummary,
-      epgXmlIndex, importedEpgXmlIndex, logoChannelIndex, logoChannelIndexById, apiChannelMetaById, enrichmentLoading, enrichmentLoaded, enrichmentSelectedSources,
+      epgXmlIndex, importedEpgXmlIndex, logoChannelIndex, logoChannelIndexById, apiChannelMetaById, enrichmentLoading, enrichmentLoaded, logosLoading, enrichmentSelectedSources,
       filteredAutoDetectResults, autoDetectSummary, autoDetectAllSelected, autoDetectFieldStats,
       openAutoDetect, applyAutoDetect, runAutoDetect, toggleAllAutoDetect,
       fetchAndRunAutoDetect, toggleAutoDetectSource, toggleEnrichmentSource, epgXmlSourceCount, addCustomEpgUrl, manualSuggestionsFor, applyManualSuggestion, toggleExpand,

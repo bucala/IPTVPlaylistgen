@@ -136,6 +136,24 @@ async function verifyLibrary(context, origin, errors) {
   check(late.b.tvg_id === 'LenApi.sk' && late.b.tvg_logo === 'https://logo.test/api.png', 'a channel known only to the logo database is added later', late.b);
   await context.unroute(api, serveApi);
 
+  // The same when the list is only being read
+  let releaseAgain;
+  const heldAgain = new Promise((resolve) => { releaseAgain = resolve; });
+  const serveLate = async (route) => {
+    await heldAgain;
+    await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(apiData[route.request().url().match(api)[1]]) }).catch(() => {});
+  };
+  await context.route(api, serveLate);
+  await open({ 'iptv-channels': [channel('x', 'Neexistujúci kanál'), channel('b', 'Len Api Kanál'), channel('a', 'JOJ')] });
+  await page.click('.tool-btn-primary');
+  await page.waitForSelector('.logos-loading', { timeout: 5000 });
+  const reading = await names();
+  releaseAgain();
+  await page.waitForSelector('.logos-loading', { state: 'detached', timeout: 5000 }).catch(() => {});
+  await page.waitForTimeout(100);
+  check(reading.length === 3 && JSON.stringify(await names()) === JSON.stringify(reading) && /LenApi\.sk/.test(await page.textContent('.auto-detect-table')), 'an untouched list does not jump when the logos arrive', [reading, await names()]);
+  await context.unroute(api, serveLate);
+
   // With the logo database as the only source the window waits for it
   await context.route(api, (route) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(apiData[route.request().url().match(api)[1]]) }));
   const openEpg = /open-epg\.com/;

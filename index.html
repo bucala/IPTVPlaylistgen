@@ -4564,19 +4564,17 @@ const app = createApp({
       const before = autoDetectResults.value
       runAutoDetect()
       const fresh = new Map(autoDetectResults.value.map(r => [r.ch.id, r]))
-      let inUse = expandedRows.size > 0
       for (const old of before) {
         const r = fresh.get(old.ch.id)
         if (!r || autoDetectEdits(old) === old.computed) continue
-        inUse = true
         const logo = old.editLogo === old.suggestedLogo && old.editId === r.editId ? r.editLogo : old.editLogo
         Object.assign(r, {
           selected: old.selected, score: old.score, reason: old.reason,
           editId: old.editId, editName: old.editName, editTvgUrl: old.editTvgUrl, editLogo: logo,
         })
       }
-      // Rows must not move under the user's hands
-      if (inUse) autoDetectResults.value = before.map(old => fresh.get(old.ch.id)).filter(Boolean)
+      // Rows must not move while the user reads or edits them
+      autoDetectResults.value = before.map(old => fresh.get(old.ch.id)).filter(Boolean)
     }
 
     // Saved mappings are kept per name and country: "Nova Sport 5" mapped to the SK guide

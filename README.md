@@ -249,7 +249,7 @@ Pre každý kanál z playlistu:
 
 Skontrolujú sa potvrdené mapovanie (z predchádzajúcich spustení), iptv-org API, a fuzzy zhoda voči indexovaným kandidátom z M3U zdrojov.
 
-**Krajina je absolútny hard-filter**: ak `tvg-id` kanálu v playliste má príponu `.sk`, kandidáti s `.cz` tvg-id sú **kompletne ignorovaní** (a naopak). Žiadne bodové bonusy — buď kandidát má správnu krajinu, alebo je vyradený.
+**Krajina je absolútny hard-filter**: pre `.sk` kanál sú kandidáti s `.cz` tvg-id **kompletne ignorovaní** (a naopak). Krajinu určuje prípona `tvg-id`, potom `tvg-country` a nakoniec označenie v názve (`CZ: Nova`, `|SK| JOJ`, `[CZ] Prima`, `HBO 2 CZ HD`, `AXN (SK)`). Žiadne bodové bonusy — buď kandidát má správnu krajinu, alebo je vyradený.
 
 Porovnanie názvov prebieha cez `normName()`, ktorá dočasne odsekne `.sk`/`.cz`, `HD`, `FHD`, `4K` atď. — takže `"Markíza Klasik"` sa porovná s `"Markíza Klasik.sk"` ako 100% zhoda.
 
@@ -268,7 +268,9 @@ Ak sa zhoda nájde:
 
 #### Fáza 4 — EPG fallbacky
 
-Ak `editTvgUrl` stále chýba, pokúsi sa o lookup v `epgChannelIndex` a `epgXmlIndex`. Záloha cez `epgNameIndex` (hľadanie podľa normalizovaného názvu).
+Ak `editTvgUrl` stále chýba, pokúsi sa o lookup v `epgChannelIndex` a `epgXmlIndex`. Záloha cez `epgNameIndex` (hľadanie podľa normalizovaného názvu). Zdroj druhej krajiny sa nepoužije.
+
+Ak kanál nie je v žiadnom načítanom EPG súbore, adresa EPG sa **neháda**: ostane prázdna, alebo sa ponechá vlastná `tvg-url` kanála spolu s jeho `tvg-id`.
 
 #### Fáza 5 — Finálna korekcia krajiny
 

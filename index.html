@@ -864,7 +864,7 @@
                     <span v-else class="muted">—</span>
                   </td>
                   <td class="mono muted">
-                    <span v-if="epgLoaded && ch.tvg_id" class="epg-dot" :style="{ background: epgData[ch.tvg_id] ? 'var(--success)' : 'var(--text4)' }" :title="epgData[ch.tvg_id] ? t('epgMatchTip') : t('noEpgMatchTip')" aria-hidden="true"></span>{{ ch.tvg_id || '—' }}
+                    <span v-if="epgLoaded && ch.tvg_id" class="epg-dot" :style="{ background: programsFor(ch).length ? 'var(--success)' : 'var(--text4)' }" :title="programsFor(ch).length ? t('epgMatchTip') : t('noEpgMatchTip')" aria-hidden="true"></span>{{ ch.tvg_id || '—' }}
                   </td>
                   <td class="uppercase text-xs muted">{{ ch.tvg_country || '—' }}</td>
                   <td class="mono muted" style="max-width:260px"><div class="truncate" :title="ch.url">{{ ch.url }}</div></td>
@@ -2801,6 +2801,7 @@ const app = createApp({
           quality:       detectQuality(g('title')), is_active: true,
         }
         for (const [field, name] of [...EXTRA_ATTRS, ['tvg_url', 'tvg-url'], ['http_user_agent', 'http-user-agent'], ['http_referrer', 'http-referrer']]) channel[field] = meta(name)
+        channel.tvg_country ||= countryFromName(g('title')).toUpperCase()
         const props = [...tr.querySelectorAll('meta[rel="player-option"]')].map(m => m.textContent.trim()).filter(line => /^#(EXTVLCOPT|KODIPROP):/i.test(line))
         if (props.length) channel.props = props
         found.push(channel)
@@ -2848,6 +2849,8 @@ const app = createApp({
         group_title:   attr('group-title'),
         quality:       detectQuality(`${rawName} ${rawTvgName}`.trim() || name),
         ...Object.fromEntries(EXTRA_ATTRS.map(([field, name]) => [field, attr(name)])),
+        // The "CZ:" prefix is removed from the name, so keep what it said
+        tvg_country:   attr('tvg-country') || countryFromName(rawName).toUpperCase(),
       }
     }
 
@@ -2993,7 +2996,7 @@ const app = createApp({
             ...tvgIdVariants(ch.tvg_id),
             ...aliasTvgIdVariants(ch),
             ...nameTvgIdVariants(ch.tvg_name || ch.name),
-          ], [epgChannelIndex.value, epgXmlIndex.value])
+          ].filter(id => !channelCountry(ch) || tvgCountry(id) === channelCountry(ch)), [epgChannelIndex.value, epgXmlIndex.value])
           if (preferred) { ch.tvg_id = preferred.id; ch.tvg_url = ch.tvg_url || preferred.url }
         }
         if (!ch.tvg_logo) {
@@ -3691,23 +3694,40 @@ const app = createApp({
       showToast(t('customEpgAdded'))
     }
 
+    // Loaded guides may spell an id differently than the channel ("JOJ HD.sk" vs "JOJ.sk")
+    const epgIdByKey = computed(() => {
+      const index = {}
+      const ids = Object.keys(epgData.value)
+      for (const id of ids) index[id.toLowerCase()] ??= id
+      for (const id of ids) for (const key of epgTvgIdKeys(id)) index[key] ??= id
+      return index
+    })
+
+    function programsFor(ch) {
+      if (!ch?.tvg_id) return []
+      const exact = epgData.value[ch.tvg_id]
+      if (exact) return exact
+      const key = epgTvgIdKeys(ch.tvg_id).find(k => epgIdByKey.value[k])
+      return key ? epgData.value[epgIdByKey.value[key]] : []
+    }
+
     function getCurrentProgram(ch) {
       if (!epgLoaded.value || !ch.tvg_id) return null
       const now = new Date()
-      return (epgData.value[ch.tvg_id] || []).find(p => p.start <= now && p.stop > now) || null
+      return programsFor(ch).find(p => p.start <= now && p.stop > now) || null
     }
 
     function getNextProgram(ch) {
       if (!epgLoaded.value || !ch.tvg_id) return null
       const now = new Date()
-      return (epgData.value[ch.tvg_id] || []).filter(p => p.start > now).sort((a,b) => a.start-b.start)[0] || null
+      return programsFor(ch).filter(p => p.start > now).sort((a,b) => a.start-b.start)[0] || null
     }
 
     function getTodayPrograms(ch) {
       if (!ch?.tvg_id) return []
       const today = new Date(); today.setHours(0,0,0,0)
       const tmrw  = new Date(today); tmrw.setDate(tmrw.getDate()+1)
-      return (epgData.value[ch.tvg_id] || [])
+      return programsFor(ch)
         .filter(p => p.start >= today && p.start < tmrw)
         .sort((a,b) => a.start - b.start)
     }
@@ -3723,7 +3743,7 @@ const app = createApp({
         .replace(/^\s*(?:\[[^\]]*\]|\([^)]*\))\s*/g, '')
         .replace(/\s*(?:\[[^\]]*(?:not\s*24\s*\/?\s*7|geo\s*-?\s*blocked|backup|offline)[^\]]*\]|\([^)]*(?:not\s*24\s*\/?\s*7|geo\s*-?\s*blocked|backup|offline)[^)]*\))\s*/ig, ' ')
         .replace(/\s*(?:\[[^\]]*(?:\d{3,4}p|fhd|uhd|hd|sd|4k)[^\]]*\]|\([^)]*(?:\d{3,4}p|fhd|uhd|hd|sd|4k)[^)]*\))\s*/ig, ' ')
-        .replace(/^\s*(?:sk|cz|czech|slovak(?:ia)?|cesk[eé]?|slovensk[eé]?)\s*[:|\-–—]+\s*/ig, '')
+        .replace(/^\s*\|?\s*(?:sk|cz|czech|slovak(?:ia)?|cesk[eé]?|slovensk[eé]?)\s*[:|\-–—]+\s*/ig, '')
         .replace(/\s+\b(?:HD|FHD|UHD|SD|4K)\b(?=\s*$)/ig, '')
         .replace(/\s+\b(?:HD|FHD|UHD|SD|4K)\b(?=\s*$)/ig, '')
         .replace(/[©®™℠ⓈⓇⓒ]/g, '')
@@ -3783,6 +3803,23 @@ const app = createApp({
     function isPreferredTvgId(id) {
       const c = tvgCountry(id)
       return c === 'cz' || c === 'sk'
+    }
+
+    // SK/CZ marked in a channel name: "CZ: Nova", "|SK| JOJ", "[CZ] Prima", "HBO 2 CZ HD", "AXN (SK)"
+    function countryFromName(name) {
+      const text = (name || '').replace(/[\s[(]*\b(?:FHD|UHD|HD|SD|4K|\d{3,4}p)\b[\])]*\s*$/i, '')
+      const prefix = text.match(/^\s*(?:[[(|]\s*(sk|cz)\s*[\])|]|(sk|cz|czech|slovak(?:ia)?|cesk[eé]?|slovensk[eé]?)\s*[:|\-–—])/i)
+      const suffix = text.match(/\S\s+(?:(SK|CZ)|[[(|](sk|cz|SK|CZ)[\])|])\s*$/)
+      const mark = (prefix?.[1] || prefix?.[2] || suffix?.[1] || suffix?.[2] || '').toLowerCase()
+      return !mark ? '' : /^(sk|slov)/.test(mark) ? 'sk' : 'cz'
+    }
+
+    // Country a channel belongs to; autodetect never crosses it. The TVG-ID decides,
+    // then tvg-country, then a mark in the name
+    function channelCountry(ch) {
+      const listed = (ch?.tvg_country || '').trim().toLowerCase()
+      return tvgCountry(ch?.tvg_id) || supportedEpgCountry(listed)
+        || countryFromName(ch?.name) || countryFromName(ch?.tvg_name)
     }
 
     function supportedEpgCountry(country) {
@@ -3945,7 +3982,7 @@ const app = createApp({
       return ''
     }
 
-    function preferredCandidateHit(ids, indexes) {
+    function preferredCandidateHit(ids, indexes, accept = () => true) {
       const unique = [...new Set(ids.filter(Boolean))]
       const ordered = [
         ...unique.filter(id => tvgCountry(id) === 'sk'),
@@ -3955,7 +3992,7 @@ const app = createApp({
       for (const id of ordered) {
         for (const index of indexes) {
           const hit = lookupEpgIndex(index, id)
-          if (hit) return { id, key: hit.key, url: hit.url }
+          if (hit && accept(hit)) return { id, key: hit.key, url: hit.url }
         }
       }
       return null
@@ -4053,29 +4090,6 @@ const app = createApp({
     function exactEpgNameForHit(hit) {
       const raw = hit?.key ? (epgXmlDisplayNameIndex.value[hit.key] || exactEpgIdForHit(hit)) : ''
       return raw || ''
-    }
-
-    function selectedEpgXmlSources() {
-      return [
-        ...ENRICHMENT_SOURCES.filter(s => s.type === 'epg-xml' && s.metadataOnly !== true && enrichmentSelectedSources.has(s.id)),
-        ...customEpgSources.value,
-      ]
-    }
-
-    function preferredSelectedEpgUrl(ch, editId) {
-      const sources = selectedEpgXmlSources()
-      if (!sources.length) return ''
-      const country = tvgCountry(editId || ch?.tvg_id || '')
-      const sourceText = s => `${s.label || ''} ${s.detail || ''} ${s.url || ''}`.toLowerCase()
-      const matchesCountry = s => {
-        const txt = sourceText(s)
-        if (country === 'sk') return /(slovakia|slovak|\.sk\b|\/sk|sk\d|open-epg\.com\/files\/slovakia)/i.test(txt)
-        if (country === 'cz') return /(czech|cesk|\.cz\b|\/cz|cz\d|open-epg\.com\/files\/czech)/i.test(txt)
-        return false
-      }
-      const openCountry = sources.find(s => /open-epg\.com\/files\//i.test(s.url || '') && matchesCountry(s))
-      const byCountry = sources.find(matchesCountry)
-      return exportableTvgUrl(openCountry?.url || byCountry?.url || sources.find(s => /open-epg\.com\/files\//i.test(s.url || ''))?.url || sources[0]?.url || '')
     }
 
     // Channel numbers in a normalized name: "nova sport 3" → "3"; they identify different channels
@@ -4251,7 +4265,7 @@ const app = createApp({
 
       autoDetectResults.value = channelsToProcess.map(ch => {
         const chNorm    = normName(ch.name) || normName(ch.tvg_name)
-        const chCountry = tvgCountry(ch.tvg_id)
+        const chCountry = channelCountry(ch)
         const matchCountry = supportedEpgCountry(chCountry)
         const origTvgIdLow = cleanTvgId(ch.tvg_id).toLowerCase()
         const aliases   = aliasTvgIdVariants(ch)
@@ -4289,8 +4303,10 @@ const app = createApp({
           why.push(t('whyEpgId').replace('{src}', epgFile(directXmlHit.url)))
         }
 
-        const apiHit = !best && (pickPreferredEntry(apiNormMap.value.get(chNorm))
-          || pickPreferredEntry(apiNormMap.value.get(chNorm.replace(/\s+/g, ''))))
+        const sameCountry = id => !chCountry || !tvgCountry(id) || tvgCountry(id) === chCountry
+        const otherCountryUrl = url => !!matchCountry && urlMatchesCountry(url, matchCountry === 'sk' ? 'cz' : 'sk')
+        const apiEntry = key => pickPreferredEntry((apiNormMap.value.get(key) || []).filter(e => sameCountry(e.id)))
+        const apiHit = !best && (apiEntry(chNorm) || apiEntry(chNorm.replace(/\s+/g, '')))
         if (!best && apiHit) {
           bestScore = 0.95
           best = { tvg_id: apiHit.id, tvg_name: apiHit.name, tvg_logo: apiHit.logo, tvg_url: '', name: apiHit.name }
@@ -4334,6 +4350,7 @@ const app = createApp({
         let editName   = cleanChannelLabel(matched ? (best.tvg_name || best.name) : (ch.tvg_name || ''))
         let editTvgUrl = matched ? (allowedTvgUrl(best.tvg_url) || exportableTvgUrl(best.tvg_url)) : (ch.tvg_url || '')
         let exactEpgApplied = false
+        let epgFound = false   // the channel is in one of the loaded EPG files
 
         if (matched && best.exact_tvg_id && exportableTvgUrl(best.tvg_url)) {
           editId   = best.exact_tvg_id
@@ -4359,6 +4376,7 @@ const app = createApp({
             // Update URL only if it's wrong/missing — don't downgrade a better URL
             if (!editTvgUrl || !urlMatchesCountry(editTvgUrl, chCountry)) editTvgUrl = xmlHit.url
             exactEpgApplied = true
+            epgFound = true
             if (!why.some(w => w.includes(epgFile(xmlHit.url)))) why.push(t('whyEpgCanonical').replace('{src}', epgFile(xmlHit.url)))
           }
         }
@@ -4368,16 +4386,18 @@ const app = createApp({
           const fallbackIds = [
             ...chLookupIds,
             ...[editId, ...tvgIdVariants(editId || ''), ...tvgIdVariants(ch.tvg_id), ...aliases]
-              .map(id => (id || '').toLowerCase()).filter(Boolean),
+              .map(id => (id || '').toLowerCase()).filter(id => id && sameCountry(id)),
           ].filter((id, i, a) => id && a.indexOf(id) === i)
 
-          const fallbackHit = preferredCandidateHit(fallbackIds, [epgChannelIndex.value, epgXmlIndex.value])
+          const fallbackHit = preferredCandidateHit(fallbackIds, [epgChannelIndex.value, epgXmlIndex.value],
+            hit => sameCountry(hit.key) && !otherCountryUrl(hit.url))
           if (fallbackHit) {
             if (!editId) editId = exactEpgIdForHit(fallbackHit) || fallbackHit.id
             const c = xmlCanonical(fallbackHit)
             if (c?.id   && urlMatchesCountry(fallbackHit.url, matchCountry)) editId   = c.id
             if (c?.name) editName = c.name
             editTvgUrl = fallbackHit.url
+            epgFound = true
             exactEpgApplied = !!epgXmlDisplayNameIndex.value[fallbackHit.key]
             why.push(t('whyEpgFallback').replace('{src}', epgFile(fallbackHit.url)))
           }
@@ -4386,8 +4406,9 @@ const app = createApp({
         if (!editTvgUrl) {
           const nameKey = normName(editName || ch.tvg_name || ch.name)
           const nameUrl = epgNameIndex.value[nameKey]
-          if (nameUrl) {
+          if (nameUrl && !otherCountryUrl(nameUrl)) {
             editTvgUrl = nameUrl
+            epgFound = true
             why.push(t('whyEpgName').replace('{src}', epgFile(nameUrl)))
             if (!editId) editId = epgNameChannelIdIndex.value[nameKey] || ''
             const rawName = epgNameDisplayNameIndex.value[nameKey]
@@ -4395,7 +4416,13 @@ const app = createApp({
           }
         }
 
-        if (!editTvgUrl && matched) editTvgUrl = preferredSelectedEpgUrl(ch, editId)
+        // Matched by name only, in none of the loaded EPG files: do not guess an EPG address, and
+        // keep the channel's own EPG together with the id that belongs to it
+        const ownEpgKept = !editTvgUrl && !!exportableTvgUrl(ch.tvg_url)
+        if (ownEpgKept) {
+          editTvgUrl = ch.tvg_url
+          if (ch.tvg_id) editId = ch.tvg_id
+        }
 
         // === STEP 5: Final country correction ===
         // If ch.tvg_id has a country (.sk/.cz) but resolved URL is from the wrong country, override.
@@ -4407,15 +4434,16 @@ const app = createApp({
             if (c?.name) editName = c.name
             editTvgUrl = corrHit.url
             exactEpgApplied = true
+            epgFound = true
           }
         }
 
         // === FINAL bookkeeping ===
-        const epgFallbackMatched = !!editTvgUrl && !matched
+        const epgFallbackMatched = !matched && epgFound
         const alreadyVerified = !matched && !epgFallbackMatched
           && isPreferredTvgId(cleanTvgId(ch.tvg_id)) && !!exportableTvgUrl(ch.tvg_url)
         if (alreadyVerified) {
-          editId     = editId     || cleanTvgId(ch.tvg_id)
+          editId     = ch.tvg_id   // exactly as the channel's own EPG spells it
           editName   = editName   || cleanChannelLabel(ch.tvg_name || ch.name)
           editTvgUrl = editTvgUrl || ch.tvg_url
         }
@@ -4478,12 +4506,12 @@ const app = createApp({
     // must not be used for a CZ channel of the same name
     function mappingKeysFor(ch) {
       const name = normName(ch.name) || normName(ch.tvg_name)
-      const country = tvgCountry(ch.tvg_id)
+      const country = channelCountry(ch)
       return name ? (country ? [`${name}|${country}`, name] : [name]) : []
     }
 
     function confirmedMappingKey(ch) {
-      const country = tvgCountry(ch.tvg_id)
+      const country = channelCountry(ch)
       return mappingKeysFor(ch).find(key => {
         const mapping = confirmedMappings.value[key]
         const mappedCountry = tvgCountry(mapping?.tvg_id)
@@ -4719,7 +4747,7 @@ const app = createApp({
       exportPlaylist, exportMetadataHealthReport, applyBulkMetadataRules,
       epgData, epgLoaded, epgRef, logoErrors,
       triggerEpgImport, importEpgFromFile, clearEpg, detachTvgUrls,
-      getCurrentProgram, getNextProgram, getTodayPrograms, formatEpgTime,
+      programsFor, getCurrentProgram, getNextProgram, getTodayPrograms, formatEpgTime,
       selectRow,
       IPTV_SOURCES, ENRICHMENT_SOURCES,
       autoDetectResults, autoDetectFilter, autoDetectPrefilter, autoDetectMode,

@@ -90,6 +90,8 @@ module.exports = {
   strSimilarity,
   tvLogoFor,
   channelNumbers,
+  countryFromName,
+  channelCountry,
 };
 `, sandbox, { filename: 'autodetect-regressions.vm.js' });
 
@@ -122,6 +124,8 @@ const {
   strSimilarity,
   tvLogoFor,
   channelNumbers,
+  countryFromName,
+  channelCountry,
 } = sandbox.module.exports;
 
 const dirtyNames = [
@@ -364,5 +368,21 @@ for (const [names, country, expected] of [
 }
 
 assert(channelNumbers('nova sport 3') === '3' && channelNumbers('ct1') === '1' && channelNumbers('markiza') === '', 'channelNumbers extracts channel numbers for the hard candidate filter');
+
+// The country marked in a channel name counts as much as the .sk/.cz of a TVG-ID
+for (const [name, country] of [
+  ['CZ: Nova Sport 1', 'cz'], ['SK | JOJ', 'sk'], ['|CZ| Prima', 'cz'], ['[SK] JOJ HD', 'sk'], ['CZ - ČT Sport', 'cz'], ['Slovak: TA3', 'sk'],
+  ['HBO 2 CZ HD', 'cz'], ['AXN (SK)', 'sk'], ['Film+ CZ [1080p]', 'cz'],
+  ['Eurosport 1', ''], ['Czech Music', ''], ['SKY Sport', ''], ['Risk', ''], ['', ''], [undefined, ''],
+]) {
+  assert(countryFromName(name) === country, `country in "${name}" is "${country}" (got "${countryFromName(name)}")`);
+}
+assert(channelCountry({ name: 'CZ: Nova', tvg_id: 'Nova.sk' }) === 'sk', 'the TVG-ID decides before the name');
+assert(channelCountry({ name: 'Nova', tvg_country: 'CZ' }) === 'cz' && channelCountry({ name: 'Nova', tvg_country: 'DE' }) === '', 'tvg-country is used for SK and CZ only');
+const prefixed = parseExtinf('#EXTINF:-1,|CZ| Prima HD');
+assert(prefixed.name === 'Prima' && prefixed.tvg_country === 'CZ', `an imported prefix is stripped but its country kept (got ${JSON.stringify([prefixed.name, prefixed.tvg_country])})`);
+const czGuide = {};
+putEpgTvgUrl(czGuide, 'PrimaZoom.cz', 'https://www.open-epg.com/files/czech.xml.gz');
+assert(preferredCandidateHit(['primazoom.cz'], [czGuide]) && !preferredCandidateHit(['primazoom.cz'], [czGuide], hit => !/czech/.test(hit.url)), 'a rejected EPG hit is skipped');
 
 process.exit(failed ? 1 : 0);

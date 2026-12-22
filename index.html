@@ -1838,6 +1838,7 @@ const app = createApp({
         fileTooLarge:     'Súbor je príliš veľký (max 50 MB)',
         skippedDuplicates:'preskočených (duplicity)',
         skippedUnsupported:'s nepodporovanou adresou',
+        exportNothing:    'Nie je čo exportovať: vybrané alebo zobrazené kanály sú vypnuté',
         importEmpty:      'V súbore sa nenašli žiadne kanály. Skontrolujte, či je to playlist M3U alebo XSPF.',
         storageFull:      'Zmeny sa neuložili: úložisko prehliadača je plné. Kanály ostanú len do zatvorenia stránky. Stiahnite si zálohu alebo zmažte nepotrebné kanály.',
         profileNotSwitched:'Profil sa nezmenil, lebo aktuálne kanály sa nepodarilo uložiť',
@@ -2098,6 +2099,7 @@ const app = createApp({
         fileTooLarge:     'File is too large (max 50 MB)',
         skippedDuplicates:'skipped (duplicates)',
         skippedUnsupported:'with an unsupported address',
+        exportNothing:    'Nothing to export: the selected or shown channels are switched off',
         importEmpty:      'No channels found in the file. Check that it is an M3U or XSPF playlist.',
         storageFull:      'Changes were not saved: browser storage is full. The channels stay only until you close the page. Download a backup or delete channels you do not need.',
         profileNotSwitched:'The profile was not changed because the current channels could not be saved',
@@ -2867,8 +2869,9 @@ const app = createApp({
     function exportPlaylist(fmt) {
       const selected = channels.value.filter(c => selectedRows.has(c.id) && c.is_active)
       const visible = filteredChannels.value.filter(c => c.is_active)
-      const active = selected.length ? selected : (hasActiveFilters.value ? visible : channels.value.filter(c => c.is_active))
-      if (!active.length) return
+      // A selection stays a selection even when all of it is switched off
+      const active = selectedRows.size ? selected : (hasActiveFilters.value ? visible : channels.value.filter(c => c.is_active))
+      if (!active.length) { showToast(t('exportNothing')); return }
 
       let content, filename, type
       const baseName = selected.length ? 'playlist-selected' : (hasActiveFilters.value ? 'playlist-filtered' : 'playlist')
@@ -3171,14 +3174,18 @@ const app = createApp({
         try { backup = JSON.parse(reader.result) } catch { backup = null }
         const valid = backup?.app === 'iptv-playlist-generator' && Array.isArray(backup.profiles)
           && backup.profiles.every(p => p && typeof p.id === 'string' && Array.isArray(p.channels))
+          && backup.profiles.some(p => p.id === 'default')
         if (!valid) { showToast(t('backupInvalid')); return }
         if (!confirm(t('backupRestoreConfirm').replace('{p}', backup.profiles.length))) return
         // Replace the libraries as one step: when the backup does not fit, put everything back
         const newKeys = backup.profiles.map(p => channelsKey(p.id))
-        const previous = [...new Set([...profiles.value.map(p => channelsKey(p.id)), ...newKeys])]
+        const newProfiles = backup.profiles.map(({ id, name }) => ({ id, name: name || '' }))
+        const newActive = newProfiles.some(p => p.id === backup.activeProfile) ? backup.activeProfile : 'default'
+        const previous = [...new Set([PROFILES_KEY, ...profiles.value.map(p => channelsKey(p.id)), ...newKeys])]
           .map(key => [key, localStorage.getItem(key)])
         try {
           for (const [key] of previous) localStorage.removeItem(key)
+          localStorage.setItem(PROFILES_KEY, JSON.stringify({ active: newActive, list: newProfiles }))
           for (const p of backup.profiles) localStorage.setItem(channelsKey(p.id), JSON.stringify(p.channels))
         } catch {
           for (const [key] of previous) localStorage.removeItem(key)
@@ -3186,11 +3193,9 @@ const app = createApp({
           showToast(t('backupNoSpace'))
           return
         }
-        profiles.value = backup.profiles.map(({ id, name }) => ({ id, name: name || '' }))
-        if (!profiles.value.some(p => p.id === 'default')) profiles.value.unshift({ id: 'default', name: '' })
-        activeProfile.value = profiles.value.some(p => p.id === backup.activeProfile) ? backup.activeProfile : 'default'
+        profiles.value = newProfiles
+        activeProfile.value = newActive
         storageFailed.value = false
-        saveProfiles()
         channels.value = loadProfileChannels(activeProfile.value)
         if (backup.confirmedMappings && typeof backup.confirmedMappings === 'object') {
           confirmedMappings.value = currentEpgMappings(backup.confirmedMappings)
@@ -3397,16 +3402,26 @@ const app = createApp({
     // a .gz file with Content-Encoding, which the browser has already unpacked
     async function gunzipIfNeeded(stream) {
       const reader = stream.getReader()
-      const first = await reader.read()
+      const head = []   // the two signature bytes may arrive in separate chunks
+      let ended = false
+      while (!ended && head.reduce((sum, chunk) => sum + chunk.length, 0) < 2) {
+        const { value, done } = await reader.read()
+        ended = done
+        if (value) head.push(value)
+      }
       const rest = new ReadableStream({
-        start(ctrl) { first.done ? ctrl.close() : ctrl.enqueue(first.value) },
+        start(ctrl) {
+          head.forEach(chunk => ctrl.enqueue(chunk))
+          if (ended) ctrl.close()
+        },
         async pull(ctrl) {
           const { value, done } = await reader.read()
           done ? ctrl.close() : ctrl.enqueue(value)
         },
         cancel(reason) { return reader.cancel(reason) },
       })
-      const isGzip = first.value?.[0] === 0x1f && first.value?.[1] === 0x8b
+      const [b0, b1] = head.flatMap(chunk => [...chunk.subarray(0, 2)])
+      const isGzip = b0 === 0x1f && b1 === 0x8b
       return isGzip ? rest.pipeThrough(new DecompressionStream('gzip')) : rest
     }
 
@@ -3795,9 +3810,17 @@ const app = createApp({
         .map(([key, mapping]) => [key, currentEpgEntry(mapping)]))
     }
 
+    // The only ids of the merged files that do not follow their channel name
+    const COMPACT_ID_EXCEPTIONS = {
+      'CurrentTimeEnglish.sk': 'CurrentTimeEn.sk', 'CurrentTimeCyrillic.sk': 'CurrentTimeRu.sk',
+      'EspresoTVEnglish.sk': 'EspresoTVEn.sk', 'EspresoTVCyrillic.sk': 'EspresoTVRu.sk',
+      'UATVEnglish.sk': 'UATVEn.sk', 'UATVCyrillic.sk': 'UATVRu.sk', 'RealityKingsTV.sk': 'RealityKings.sk',
+    }
+
     function compactEpgTvgId(id) {
-      return stripDiacritics(canonicalEpgTvgId(id))
+      const compact = stripDiacritics(canonicalEpgTvgId(id))
         .replace(/\+/g, 'Plus').replace(/&/g, 'And').replace(/\.(?=.*\.)|[^a-z0-9.]/gi, '')
+      return COMPACT_ID_EXCEPTIONS[compact] || compact
     }
 
     function allowedTvgUrl(url) {

@@ -89,6 +89,9 @@ async function verifyLibrary(context, origin, errors) {
   };
   await restore(20000, 'nezmestí');
   check((await store())?.[0]?.id === 'mine' && (await store('iptv-channels:p1')) === null, 'a backup that does not fit leaves the library unchanged', await store());
+  await page.setInputFiles('input[type="file"][accept*="json"]', { name: 'b.json', mimeType: 'application/json', buffer: Buffer.from('{"app":"iptv-playlist-generator","profiles":[]}') });
+  await page.waitForTimeout(200);
+  check((await store())?.[0]?.id === 'mine', 'a backup without the main profile is refused', await store());
   await restore(2, 'Záloha obnovená');
   check((await store())?.[0]?.id === 'b1', 'a backup that fits is restored', await store());
 
@@ -121,6 +124,23 @@ async function verifyLibrary(context, origin, errors) {
       page.click('.tool-btn:has-text("Export")').then(() => page.click(`.menu-pop button:has-text("${format}")`))]);
     return fs.readFileSync(await download.path(), 'utf8');
   };
+  await open({ 'iptv-channels': [channel('off', 'Vypnutý', { is_active: false }), channel('on', 'Zapnutý')] });
+  await page.click('.table-shell tbody tr:first-child input[type="checkbox"]');
+  await page.click('.tool-btn:has-text("Export")');
+  await page.click('.menu-pop button:has-text("M3U")');
+  await page.waitForTimeout(200);
+  check(/Nie je čo exportovať/.test(await page.textContent('.toast')), 'exporting a switched-off selection does not export other channels');
+
+  // The two gzip signature bytes may arrive in separate chunks
+  const zipped = zlib.gzipSync(fs.readFileSync(path.join(fixtures, 'slovakia.xml')));
+  await page.evaluate((bytes) => {
+    File.prototype.stream = () => new ReadableStream({ start(c) { c.enqueue(new Uint8Array(bytes.slice(0, 1))); c.enqueue(new Uint8Array(bytes.slice(1))); c.close(); } });
+  }, [...zipped]);
+  await page.setInputFiles('input[accept*="xmltv"]', { name: 'g.xml.gz', mimeType: 'application/gzip', buffer: zipped });
+  await page.waitForTimeout(300);
+  check(/EPG načítané/.test(await page.textContent('.toast')), 'a gzipped guide split inside its signature is unpacked', await page.textContent('.toast'));
+
+  await open({});
   const list = `#EXTM3U
 #KODIPROP:inputstream.adaptive.license_type=clearkey
 #EXTINF:-1 tvg-id="JOJ.sk" tvg-logo="https://l.test/a.png?x=1&y=2" group-title="Správy, šport" catchup="append" catchup-source="?utc={utc}" tvg-rec="7",JOJ & Plus, večer

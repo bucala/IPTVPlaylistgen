@@ -283,7 +283,7 @@ for (const old of ['https://www.open-epg.com/files/slovakia2.xml', 'http://open-
 }
 assert(currentEpgUrl('https://my.epg/slovakia1.xml') === 'https://my.epg/slovakia1.xml', 'leaves other EPG hosts alone');
 assert(exportableTvgUrl('https://www.open-epg.com/files/czech4.xml') === 'https://www.open-epg.com/files/czech.xml.gz', 'never exports a removed EPG file');
-for (const [from, to] of [['Markíza Klasik.sk', 'MarkizaKlasik.sk'], ['PREMIER SPORT 3.sk', 'PREMIERSPORT3.sk'], ['CANAL+ Sport 2.cz', 'CANALPlusSport2.cz'], ['JOJ Svet HD.sk', 'JOJSvet.sk'], ['ČT :D.cz', 'CTD.cz'], ['', '']]) {
+for (const [from, to] of [['Markíza Klasik.sk', 'MarkizaKlasik.sk'], ['PREMIER SPORT 3.sk', 'PREMIERSPORT3.sk'], ['CANAL+ Sport 2.cz', 'CANALPlusSport2.cz'], ['JOJ Svet HD.sk', 'JOJSvet.sk'], ['ČT :D.cz', 'CTD.cz'], ['Current Time English.sk', 'CurrentTimeEn.sk'], ['Reality Kings TV.sk', 'RealityKings.sk'], ['', '']]) {
   assert(compactEpgTvgId(from) === to, `EPG id "${from}" becomes "${to}" (got "${compactEpgTvgId(from)}")`);
 }
 const ownEpg = { tvg_id: 'Markíza Klasik.sk', tvg_url: 'https://my.epg/own.xml' };

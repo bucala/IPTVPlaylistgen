@@ -18,6 +18,9 @@ Všetky významné zmeny v projekte sú dokumentované v tomto súbore.
 - **Čiarka v atribúte** — `group-title="Filmy, seriály"` už nepokazí názov kanála.
 - **Zachované údaje** — `catchup-source`, `tvg-rec`, `radio`, `#EXTGRP`, `#KODIPROP` a ďalšie `#EXTVLCOPT` prežijú import aj export; XSPF obsahuje aj TVG URL, User-Agent a Referrer.
 - **Súhrn importu** — ukáže aj počet nepodporovaných adries; súbor bez kanálov ohlási chybu namiesto „Importovaných 0“. Typ playlistu sa určí podľa obsahu.
+- **Obnova zálohy** — záloha bez hlavného profilu sa odmietne skôr, než sa čokoľvek zmaže; keď sa nezmestí zoznam profilov, vráti sa pôvodný stav.
+- **Export výberu** — keď sú všetky vybrané kanály vypnuté, neexportujú sa namiesto nich iné kanály.
+- **Import `.xml.gz`** funguje aj vtedy, keď sa hlavička súboru načíta po častiach.
 
 #### Added
 - Podpora adries `srt://`, `mms://`, `mmsh://`, `rtmpe://` a `rtsps://`.

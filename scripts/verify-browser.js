@@ -87,6 +87,20 @@ async function verifyLibrary(context, origin, errors) {
   check(!marked.none.tvg_id && !marked.none.tvg_url, 'an unknown channel gets no guessed EPG address', marked.none);
   check(marked.own.tvg_id === 'Môj kanál.sk' && marked.own.tvg_url === 'https://my.epg/own.xml', "a channel's own EPG and id are kept", marked.own);
 
+  // Choosing a Czech channel by hand must not turn it into the Slovak one of the same name
+  const czList = /iptv-org\.github\.io\/iptv\/countries\/cz\.m3u/;
+  await context.route(czList, (route) => route.fulfill({ status: 200, contentType: 'text/plain', headers: { 'access-control-allow-origin': '*' }, body: '#EXTM3U\n#EXTINF:-1 tvg-id="MarkizaKlasik.cz",Markíza Klasik\nhttps://stream.test/x' }));
+  await open({ 'iptv-channels': [channel('m', 'CZ: Markíza Klasik')] });
+  await page.click('.tool-btn-primary');
+  await page.waitForSelector('.auto-detect-table tbody .font-semibold', { timeout: 15000 });
+  await page.waitForTimeout(300);
+  await page.click('.auto-detect-table tbody tr');
+  await page.selectOption('.auto-detect-table select', { index: 1 });
+  await page.click('.auto-detect-footer .btn-primary');
+  await page.waitForTimeout(100);
+  check((await store())[0].tvg_id === 'MarkizaKlasik.cz', 'a manually chosen Czech channel stays Czech', (await store())[0]);
+  await context.unroute(czList);
+
   // The guide may spell the id differently than the channel
   await open({ 'iptv-channels': [channel('joj', 'JOJ', { tvg_id: 'JOJ.sk' })] });
   const stamp = (h) => new Date(Date.now() + h * 3600000).toISOString().replace(/[-:T]/g, '').slice(0, 14) + ' +0000';

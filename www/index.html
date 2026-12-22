@@ -4578,6 +4578,11 @@ const app = createApp({
       const base = normName(result?.ch?.name || result?.ch?.tvg_name || '')
       const cacheKey = `${result?.ch?.id || ''}|${base}`
       if (manualSuggestionCache.has(cacheKey)) return manualSuggestionCache.get(cacheKey)
+      const country = channelCountry(result?.ch)
+      const isOtherCountry = entry => {
+        const found = tvgCountry(entry.exact_tvg_id || entry.tvg_id)
+        return !!country && !!found && found !== country
+      }
       const suggestions = indexedCandidatesFor(base)
         .map(entry => {
           const name = entry.exact_tvg_name || entry.tvg_name || entry.name || ''
@@ -4590,7 +4595,8 @@ const app = createApp({
             score,
           }
         })
-        .sort((a, b) => b.score - a.score)
+        // The channel's own country first; the other one stays available as a deliberate choice
+        .sort((a, b) => isOtherCountry(a.entry) - isOtherCountry(b.entry) || b.score - a.score)
         .slice(0, 12)
       manualSuggestionCache.set(cacheKey, suggestions)
       return suggestions
@@ -4602,21 +4608,20 @@ const app = createApp({
       result.editId = sug.entry.exact_tvg_id || sug.entry.tvg_id || ''
       result.editName = sug.entry.exact_tvg_name || sug.entry.tvg_name || sug.entry.name || ''
       result.editLogo = sug.entry.tvg_logo || result.editLogo || ''
-      result.editTvgUrl = allowedTvgUrl(sug.entry.tvg_url)
-        || exportableTvgUrl(sug.entry.tvg_url)
-        || lookupEpgIndex(epgXmlIndex.value, result.editId)?.url
-        || epgNameIndex.value[normName(result.editName)]
-        || ''
+      // The same channel in the loaded EPG, by id or by name. The indexes also list a Slovak
+      // channel under its ".cz" spelling, so an entry of the other country is not used.
+      const country = tvgCountry(result.editId)
+      const usable = found => !country || !tvgCountry(found.id) || tvgCountry(found.id) === country
       const hit = lookupEpgIndex(epgXmlIndex.value, result.editId)
-      if (hit?.key && epgXmlChannelIdIndex.value[hit.key]) result.editId = epgXmlChannelIdIndex.value[hit.key]
-      else {
-        const nameKey = normName(result.editName)
-        if (epgNameChannelIdIndex.value[nameKey]) result.editId = epgNameChannelIdIndex.value[nameKey]
-      }
-      if (hit?.key && epgXmlDisplayNameIndex.value[hit.key]) result.editName = epgXmlDisplayNameIndex.value[hit.key]
-      else {
-        const nameKey = normName(result.editName)
-        if (epgNameDisplayNameIndex.value[nameKey]) result.editName = epgNameDisplayNameIndex.value[nameKey]
+      const nameKey = normName(result.editName)
+      const found = [
+        hit && { id: epgXmlChannelIdIndex.value[hit.key], name: epgXmlDisplayNameIndex.value[hit.key], url: hit.url },
+        { id: epgNameChannelIdIndex.value[nameKey], name: epgNameDisplayNameIndex.value[nameKey], url: epgNameIndex.value[nameKey] },
+      ].find(entry => entry?.id && usable(entry))
+      result.editTvgUrl = allowedTvgUrl(sug.entry.tvg_url) || exportableTvgUrl(sug.entry.tvg_url) || found?.url || ''
+      if (found) {
+        result.editId = found.id
+        result.editName = found.name || result.editName
       }
       result.score = Math.max(result.score, 0.99)
       markAutoDetectManual(result)

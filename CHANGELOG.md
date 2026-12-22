@@ -17,6 +17,7 @@ Všetky významné zmeny v projekte sú dokumentované v tomto súbore.
 - **Android** — export a záloha sa ponúknu cez systémové zdieľanie; WebView sťahovanie súborov ignoruje.
 - **Čitateľnosť** — text tlačidiel, štítkov kvality a stavov má vo všetkých piatich témach kontrast aspoň 4,5 : 1.
 - **Klávesnica a čítačky** — triedenie stĺpcov klávesnicou, popísané zaškrtávacie polia, preložené popisy; fokus ostáva v otvorenom okne a po zatvorení sa vráti na pôvodné tlačidlo.
+- **Ručný výber v autodetekcii** — kanály krajiny z playlistu sú navrchu a vybrané ID sa už nezamení za rovnomenný kanál druhej krajiny.
 - **Enigma2** — v adrese streamu sa kódujú všetky dvojbodky (`http%3a//`).
 - **Ikony** — PNG pre iOS a inštaláciu PWA.
 - **Service worker** si už neuloží `index.html` namiesto chýbajúceho skriptu.

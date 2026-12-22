@@ -2,7 +2,7 @@
   "name": "iptv-playlist-generator",
   "version": "2.6.0",
   "private": true,
-  "description": "Simple Apple style IPTV playlist generator with Netlify, Electron and Capacitor support.",
+  "description": "IPTV playlist manager for the web (Cloudflare Pages), Windows (Electron) and Android (Capacitor).",
   "main": "electron/main.js",
   "scripts": {
     "build": "echo 'Static site — no build step'",
@@ -18,8 +18,9 @@
     "verify:browser": "node scripts/verify-browser.js"
   },
   "devDependencies": {
-    "electron": "^42.4.1",
-    "electron-builder": "^26.15.3",
+    "@capacitor/cli": "^8.4.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
     "playwright": "^1.63.0",
     "serve": "^14.2.3",
     "sharp": "^0.35.1"
@@ -48,13 +49,18 @@
   },
   "dependencies": {
     "@capacitor/android": "^8.4.0",
-    "@capacitor/cli": "^8.4.0",
-    "@capacitor/core": "^8.4.0"
+    "@capacitor/core": "^8.4.0",
+    "@capacitor/filesystem": "^8.0.0",
+    "@capacitor/share": "^8.0.0"
   },
   "engines": {
     "node": ">=22.12.0"
   },
   "overrides": {
-    "compression": "^1.8.2"
+    "compression": "^1.8.2",
+    "minimatch": "^11.0.21",
+    "plist": "^5.0.1",
+    "semver": "^7.8.6",
+    "tar": "^8.1.12"
   }
 }

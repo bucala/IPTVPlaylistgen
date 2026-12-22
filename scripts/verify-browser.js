@@ -87,6 +87,20 @@ async function verifyLibrary(context, origin, errors) {
   check(!marked.none.tvg_id && !marked.none.tvg_url, 'an unknown channel gets no guessed EPG address', marked.none);
   check(marked.own.tvg_id === 'Môj kanál.sk' && marked.own.tvg_url === 'https://my.epg/own.xml', "a channel's own EPG and id are kept", marked.own);
 
+  // Choosing a Czech channel by hand must not turn it into the Slovak one of the same name
+  const czList = /iptv-org\.github\.io\/iptv\/countries\/cz\.m3u/;
+  await context.route(czList, (route) => route.fulfill({ status: 200, contentType: 'text/plain', headers: { 'access-control-allow-origin': '*' }, body: '#EXTM3U\n#EXTINF:-1 tvg-id="MarkizaKlasik.cz",Markíza Klasik\nhttps://stream.test/x' }));
+  await open({ 'iptv-channels': [channel('m', 'CZ: Markíza Klasik')] });
+  await page.click('.tool-btn-primary');
+  await page.waitForSelector('.auto-detect-table tbody .font-semibold', { timeout: 15000 });
+  await page.waitForTimeout(300);
+  await page.click('.auto-detect-table tbody tr');
+  await page.selectOption('.auto-detect-table select', { index: 1 });
+  await page.click('.auto-detect-footer .btn-primary');
+  await page.waitForTimeout(100);
+  check((await store())[0].tvg_id === 'MarkizaKlasik.cz', 'a manually chosen Czech channel stays Czech', (await store())[0]);
+  await context.unroute(czList);
+
   // The guide may spell the id differently than the channel
   await open({ 'iptv-channels': [channel('joj', 'JOJ', { tvg_id: 'JOJ.sk' })] });
   const stamp = (h) => new Date(Date.now() + h * 3600000).toISOString().replace(/[-:T]/g, '').slice(0, 14) + ' +0000';
@@ -120,7 +134,7 @@ async function verifyLibrary(context, origin, errors) {
 
   // Changing the stream filter starts at page 1; deleted channels are not selected any more
   await open({ 'iptv-channels': Array.from({ length: 150 }, (_, i) => channel(`s${i}`, `Kanál ${i}`, { stream_status: i < 2 ? 'ok' : undefined })) });
-  await page.click('button[aria-label="Next page"]');
+  await page.click('button[aria-label="Ďalšia strana"]');
   await page.click('.tool-btn:has-text("Filter")');
   await page.selectOption('#filter-stream', 'ok');
   await page.keyboard.press('Escape');
@@ -198,6 +212,43 @@ plugin://video/1
   }
   await open({});
   check(/nenašli žiadne kanály/.test(await importText('<html><body>404</body></html>')), 'a file without channels says so');
+
+  // Enigma2 separates fields with ":", so the address must not contain any
+  await open({ 'iptv-channels': [channel('a', 'Kanál A'), channel('b', 'Kanál B')] });
+  const bouquet = await exportText('Enigma2');
+  check(bouquet.includes(':https%3a//stream.test/a:Kanál A'), 'Enigma2 export escapes the address', bouquet);
+
+  // Keyboard and screen readers: sorting, labels, focus kept in dialogs and returned after them
+  await page.focus('th.sortable:has-text("Názov")');
+  await page.keyboard.press('Enter');
+  check((await page.getAttribute('th.sortable:has-text("Názov")', 'aria-sort')) !== 'none', 'columns can be sorted from the keyboard');
+  check(await page.$$eval('.table-shell input[type="checkbox"]', (boxes) => boxes.length === 3 && boxes.every((box) => box.getAttribute('aria-label'))), 'channel checkboxes are labelled');
+  const trigger = page.locator('.table-shell tbody tr:first-child button:has-text("Upraviť")').first();
+  await trigger.focus();
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('#modal-edit-title');
+  const inDialog = () => page.evaluate(() => !!document.activeElement.closest('.modal-card'));
+  let kept = await inDialog();
+  for (let i = 0; i < 40; i++) { await page.keyboard.press(i < 30 ? 'Tab' : 'Shift+Tab'); kept = kept && await inDialog(); }
+  check(kept, 'focus stays inside an open dialog');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(150);
+  check(await trigger.evaluate((el) => el === document.activeElement), 'focus returns to the button that opened the dialog');
+
+  // Android: the WebView ignores downloads, files go through the share sheet
+  await page.evaluate(() => {
+    window.saved = [];
+    window.Capacitor = { isNativePlatform: () => true, Plugins: {
+      Filesystem: { writeFile: async (o) => { window.saved.push(o); return { uri: `file:///cache/${o.path}` }; } },
+      Share: { share: async (o) => { window.saved.push(o); } },
+    } };
+  });
+  await page.click('.tool-btn:has-text("Export")');
+  await page.click('.menu-pop button:has-text("M3U")');
+  await page.waitForTimeout(200);
+  const [file, share] = await page.evaluate(() => window.saved);
+  check(/^#EXTM3U/.test(file?.data || '') && file.directory === 'CACHE' && share?.files?.[0] === `file:///cache/${file.path}`, 'Android export is written and shared', { file, share });
+  await open({});
 
   // Full storage: the user is told, nothing is dropped from memory
   await importText('#EXTM3U\n' + Array.from({ length: 20000 }, (_, i) => `#EXTINF:-1 tvg-logo="https://l.test/${'x'.repeat(200)}${i}.png",Kanál ${i}\nhttps://stream.test/${i}\n`).join(''));

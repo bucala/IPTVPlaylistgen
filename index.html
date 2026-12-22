@@ -9,11 +9,13 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="IPTV Playlist" />
-  <meta name="apple-touch-icon" href="./icons/icon.svg" />
   <meta name="description" content="IPTV Playlist Generator – import, edit and export M3U / XSPF playlists. PWA ready, offline support." />
+  <!-- Same policy as _headers; Electron and Android have no response headers -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src * data: blob:; connect-src * blob: https:; worker-src 'self'; manifest-src 'self'; base-uri 'self'; object-src 'none'" />
   <title>IPTV Playlist Generator</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="apple-touch-icon" href="./icons/icon-180.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
@@ -34,17 +36,24 @@
       --border-s:        rgba(60,60,67,0.18);
       --text:            #1c1c1e;
       --text2:           #3c3c43;
-      --text3:           #6c6c70;
+      --text3:           #636368;
       --text4:           #aeaeb2;
       --fill:            rgba(120,120,128,0.12);
       --fill2:           rgba(120,120,128,0.08);
       --sep:             rgba(60,60,67,0.10);
-      --primary:         #007aff;
+      --primary:         #0062cc;
+      --btn:             #0062cc;
+      --btn-d:           #0051a8;
+      --on-btn:          #ffffff;
       --primary-d:       #0051d4;
       --primary-l:       #e8f2ff;
       --success:         #34c759;
       --danger:          #ff3b30;
       --warning:         #ff9500;
+      /* the same colours, readable as text on a light background */
+      --success-text:    #1a6b2e;
+      --warning-text:    #8a5000;
+      --danger-text:     #c4241b;
       --purple:          #af52de;
       --gray:            #8e8e93;
       --radius-xl:       20px;
@@ -69,12 +78,15 @@
       --border-s:        rgba(255,255,255,0.16);
       --text:            #ffffff;
       --text2:           rgba(235,235,245,0.80);
-      --text3:           rgba(235,235,245,0.55);
+      --text3:           rgba(235,235,245,0.63);
       --text4:           rgba(235,235,245,0.28);
       --fill:            rgba(120,120,128,0.20);
       --fill2:           rgba(120,120,128,0.14);
       --sep:             rgba(84,84,88,0.50);
-      --primary:         #0a84ff;
+      --primary:         #409cff;
+      --btn:             #0069d9;
+      --btn-d:           #0a78ec;
+      --on-btn:          #ffffff;
       --primary-d:       #409cff;
       --primary-l:       rgba(10,132,255,0.15);
       --success:         #30d158;
@@ -87,25 +99,26 @@
       --shadow-md:       0 8px 24px rgba(0,0,0,.40);
       --shadow-lg:       0 20px 60px rgba(0,0,0,.55);
     }
+    html:not([data-theme="light"]) { --success-text: var(--success); --warning-text: var(--warning); --danger-text: var(--danger); }
     [data-theme="aurora"] {
       color-scheme: dark;
       --bg:#030712; --bg2:#0f172a; --surface:rgba(15,23,42,.88); --surface-s:rgba(30,41,59,.94); --surface-m:rgba(15,23,42,.92);
-      --border:rgba(56,189,248,.16); --border-s:rgba(56,189,248,.24); --text:#f8fafc; --text2:rgba(226,232,240,.86); --text3:rgba(186,230,253,.62); --text4:rgba(186,230,253,.34);
-      --fill:rgba(14,165,233,.18); --fill2:rgba(14,165,233,.10); --sep:rgba(56,189,248,.20); --primary:#38bdf8; --primary-d:#0ea5e9; --primary-l:rgba(56,189,248,.16);
+      --border:rgba(56,189,248,.16); --border-s:rgba(56,189,248,.24); --text:#f8fafc; --text2:rgba(226,232,240,.86); --text3:rgba(186,230,253,.70); --text4:rgba(186,230,253,.34);
+      --fill:rgba(14,165,233,.18); --fill2:rgba(14,165,233,.10); --sep:rgba(56,189,248,.20); --primary:#38bdf8; --btn:#38bdf8; --btn-d:#7dd3fc; --on-btn:#04121f; --primary-d:#0ea5e9; --primary-l:rgba(56,189,248,.16);
       --success:#22c55e; --danger:#fb7185; --warning:#fbbf24; --purple:#a78bfa; --gray:#64748b;
     }
     [data-theme="grape"] {
       color-scheme: dark;
       --bg:#120717; --bg2:#21102b; --surface:rgba(33,16,43,.88); --surface-s:rgba(48,23,63,.94); --surface-m:rgba(33,16,43,.92);
-      --border:rgba(216,180,254,.16); --border-s:rgba(216,180,254,.24); --text:#fff7ed; --text2:rgba(250,245,255,.84); --text3:rgba(233,213,255,.60); --text4:rgba(233,213,255,.32);
-      --fill:rgba(168,85,247,.18); --fill2:rgba(168,85,247,.10); --sep:rgba(216,180,254,.18); --primary:#c084fc; --primary-d:#a855f7; --primary-l:rgba(192,132,252,.16);
+      --border:rgba(216,180,254,.16); --border-s:rgba(216,180,254,.24); --text:#fff7ed; --text2:rgba(250,245,255,.84); --text3:rgba(233,213,255,.68); --text4:rgba(233,213,255,.32);
+      --fill:rgba(168,85,247,.18); --fill2:rgba(168,85,247,.10); --sep:rgba(216,180,254,.18); --primary:#c084fc; --btn:#c084fc; --btn-d:#d8b4fe; --on-btn:#1b0826; --primary-d:#a855f7; --primary-l:rgba(192,132,252,.16);
       --success:#4ade80; --danger:#f87171; --warning:#fb923c; --purple:#e879f9; --gray:#78716c;
     }
     [data-theme="forest"] {
       color-scheme: dark;
       --bg:#020d08; --bg2:#071b12; --surface:rgba(7,27,18,.88); --surface-s:rgba(12,42,29,.94); --surface-m:rgba(7,27,18,.92);
-      --border:rgba(74,222,128,.16); --border-s:rgba(74,222,128,.24); --text:#f0fdf4; --text2:rgba(220,252,231,.84); --text3:rgba(187,247,208,.60); --text4:rgba(187,247,208,.32);
-      --fill:rgba(34,197,94,.18); --fill2:rgba(34,197,94,.10); --sep:rgba(74,222,128,.18); --primary:#22c55e; --primary-d:#16a34a; --primary-l:rgba(34,197,94,.16);
+      --border:rgba(74,222,128,.16); --border-s:rgba(74,222,128,.24); --text:#f0fdf4; --text2:rgba(220,252,231,.84); --text3:rgba(187,247,208,.68); --text4:rgba(187,247,208,.32);
+      --fill:rgba(34,197,94,.18); --fill2:rgba(34,197,94,.10); --sep:rgba(74,222,128,.18); --primary:#22c55e; --btn:#22c55e; --btn-d:#4ade80; --on-btn:#03150b; --primary-d:#16a34a; --primary-l:rgba(34,197,94,.16);
       --success:#86efac; --danger:#fb7185; --warning:#facc15; --purple:#5eead4; --gray:#64748b;
     }
 
@@ -165,13 +178,13 @@
     }
     .btn:disabled { opacity: .38; cursor: not-allowed; pointer-events: none; }
     .btn:active:not(:disabled) { transform: scale(0.97); }
-    .btn-primary  { background: var(--primary); color: #fff; }
-    .btn-primary:hover:not(:disabled)  { background: var(--primary-d); }
+    .btn-primary  { background: var(--btn); color: var(--on-btn); }
+    .btn-primary:hover:not(:disabled)  { background: var(--btn-d); }
     .btn-secondary { background: var(--fill); color: var(--text); }
     .btn-secondary:hover:not(:disabled) { filter: brightness(0.93); }
     .btn-ghost    { background: transparent; color: var(--primary); }
     .btn-ghost:hover:not(:disabled)   { background: var(--primary-l); }
-    .btn-danger   { background: transparent; color: var(--danger); }
+    .btn-danger   { background: transparent; color: var(--danger-text); }
     .btn-danger:hover:not(:disabled)  { background: rgba(255,59,48,.10); }
 
     /* ── Segmented control ── */
@@ -238,12 +251,12 @@
     }
     .q-4K  { background: rgba(175,82,222,.14);  color: #9b27c0; }
     .q-FHD { background: rgba(0,122,255,.12);   color: #0040aa; }
-    .q-HD  { background: rgba(52,199,89,.14);   color: #22863a; }
+    .q-HD  { background: rgba(52,199,89,.14);   color: #1a6b2e; }
     .q-SD  { background: rgba(142,142,147,.16); color: #636366; }
-    [data-theme="dark"] .q-4K  { color: #d77ff0; }
-    [data-theme="dark"] .q-FHD { color: #7ab5ff; }
-    [data-theme="dark"] .q-HD  { color: #6ee080; }
-    [data-theme="dark"] .q-SD  { color: #b0b0b5; }
+    html:not([data-theme="light"]) .q-4K  { color: #e49cf8; }
+    html:not([data-theme="light"]) .q-FHD { color: #7ab5ff; }
+    html:not([data-theme="light"]) .q-HD  { color: #6ee080; }
+    html:not([data-theme="light"]) .q-SD  { color: #b0b0b5; }
 
     /* ── Stat pill ── */
     .stat-pill {
@@ -277,10 +290,10 @@
     }
     .tool-btn:hover { filter: brightness(.93); }
     .tool-btn:disabled { opacity: .38; cursor: not-allowed; }
-    .tool-btn-primary { background: var(--primary); color: #fff; }
+    .tool-btn-primary { background: var(--btn); color: var(--on-btn); }
     .tool-label-short { display: none; }
     .tool-btn:active { transform: scale(.97); }
-    .tool-btn[aria-expanded="true"] { background: var(--primary); color: #fff; filter: none; }
+    .tool-btn[aria-expanded="true"] { background: var(--btn); color: var(--on-btn); filter: none; }
     .tool-btn .chev { display: inline-flex; opacity: .55; }
     .tool-badge {
       position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px;
@@ -294,7 +307,7 @@
       cursor: pointer; transition: all var(--ease);
     }
     .icon-btn:hover { color: var(--text); }
-    .icon-btn[aria-expanded="true"] { background: var(--primary); color: #fff; }
+    .icon-btn[aria-expanded="true"] { background: var(--btn); color: var(--on-btn); }
 
     /* ── Dropdown menus ── */
     .menu-wrap { position: relative; }
@@ -315,7 +328,9 @@
     .menu-item:hover:not(:disabled) { background: var(--fill); }
     .menu-item:focus-visible { outline: none; background: var(--fill); box-shadow: inset 0 0 0 2px var(--primary); }
     .tool-btn:focus-visible, .icon-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
-    .filter-card:focus { outline: none; }
+    .modal-card:focus { outline: none; }
+    .btn:focus-visible, .seg-btn:focus-visible, .sortable:focus-visible, .table-shell input:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+    .sortable:focus-visible { outline-offset: -3px; }
     .menu-item:disabled { opacity: .38; cursor: not-allowed; }
     .menu-item .mi-icon {
       width: 30px; height: 30px; border-radius: 8px; flex-shrink: 0;
@@ -325,8 +340,8 @@
     .menu-item .mi-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
     .menu-item .mi-hint { font-size: 11.5px; font-weight: 400; color: var(--text3); }
     .menu-item .mi-check { color: var(--primary); display: inline-flex; }
-    .menu-item.danger { color: var(--danger); }
-    .menu-item.danger .mi-icon { background: rgba(255,59,48,.12); color: var(--danger); }
+    .menu-item.danger { color: var(--danger-text); }
+    .menu-item.danger .mi-icon { background: rgba(255,59,48,.12); color: var(--danger-text); }
     .menu-sep { height: 1px; margin: 5px 8px; background: var(--sep); }
     .menu-label { padding: 8px 10px 5px; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--text3); }
     .menu-seg { display: flex; margin: 0 6px 6px; }
@@ -464,7 +479,7 @@
     @media (max-width: 640px) {
       .bulk-bar { left: .75rem; right: .75rem; transform: none; width: auto; max-width: none; flex-wrap: nowrap; padding: .5rem; gap: .3rem; }
       .bulk-bar .bulk-label { display: none; }
-      .bulk-count { min-width: 1.6rem; height: 1.6rem; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; background: var(--primary); color: #fff; margin: 0; }
+      .bulk-count { min-width: 1.6rem; height: 1.6rem; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; background: var(--btn); color: var(--on-btn); margin: 0; }
       .bulk-bar .btn { padding: 8px 9px; }
       .bulk-group { flex: 1; min-width: 0; max-width: none; }
     }
@@ -796,7 +811,7 @@
     <main class="space-y-4">
 
         <!-- ══ LIBRARY ══ -->
-        <section class="glass rounded-[24px] p-4 md:p-5" aria-label="Channel library">
+        <section class="glass rounded-[24px] p-4 md:p-5" :aria-label="t('ariaLibrary')">
           <div class="mb-4">
             <div class="sec-label">{{ t('tabLibrary') }}</div>
             <h2 class="text-[1.3rem] font-bold tracking-[-0.03em]">{{ t('libraryHeading') }}</h2>
@@ -822,33 +837,33 @@
             <button type="button" class="btn btn-ghost" style="padding:4px 10px" @click="resetFilters">{{ t('resetFilters') }}</button>
           </div>
 
-          <div class="table-shell" role="region" aria-label="Channels table">
+          <div class="table-shell" role="region" :aria-label="t('ariaTable')">
             <table role="grid">
               <thead>
                 <tr>
                   <th scope="col" class="w-9" style="padding:10px 8px">
-                    <input type="checkbox" :checked="allPageSelected" @change="toggleSelectAll($event.target.checked)" :title="t('autoDetectSelectAll')" />
+                    <input type="checkbox" :checked="allPageSelected" @change="toggleSelectAll($event.target.checked)" :title="t('autoDetectSelectAll')" :aria-label="t('autoDetectSelectAll')" />
                   </th>
-                  <th scope="col" class="w-10 sortable" @click="setSort('index')" :aria-sort="sort.by==='index' ? (sort.asc?'ascending':'descending') : 'none'">#<span class="sort-ic" v-html="sort.by==='index' ? (sort.asc ? icon('chevUp',12) : icon('chevDown',12)) : ''" aria-hidden="true"></span></th>
+                  <th scope="col" class="w-10 sortable" tabindex="0" @click="setSort('index')" @keydown.enter="setSort('index')" @keydown.space.prevent="setSort('index')" :aria-sort="sort.by==='index' ? (sort.asc?'ascending':'descending') : 'none'">#<span class="sort-ic" v-html="sort.by==='index' ? (sort.asc ? icon('chevUp',12) : icon('chevDown',12)) : ''" aria-hidden="true"></span></th>
                   <th scope="col" class="w-14">{{ t('logo') }}</th>
-                  <th scope="col" class="sortable" @click="setSort('name')" :aria-sort="sort.by==='name' ? (sort.asc?'ascending':'descending') : 'none'">{{ t('name') }}<span class="sort-ic" v-html="sort.by==='name' ? (sort.asc ? icon('chevUp',12) : icon('chevDown',12)) : ''" aria-hidden="true"></span></th>
-                  <th scope="col" class="w-[150px] sortable" @click="setSort('group')" :aria-sort="sort.by==='group' ? (sort.asc?'ascending':'descending') : 'none'">{{ t('group') }}<span class="sort-ic" v-html="sort.by==='group' ? (sort.asc ? icon('chevUp',12) : icon('chevDown',12)) : ''" aria-hidden="true"></span></th>
-                  <th scope="col" class="w-[100px] sortable" @click="setSort('quality')" :aria-sort="sort.by==='quality' ? (sort.asc?'ascending':'descending') : 'none'">{{ t('quality') }}<span class="sort-ic" v-html="sort.by==='quality' ? (sort.asc ? icon('chevUp',12) : icon('chevDown',12)) : ''" aria-hidden="true"></span></th>
-                  <th scope="col" class="w-[160px] sortable" @click="setSort('tvg_id')" :aria-sort="sort.by==='tvg_id' ? (sort.asc?'ascending':'descending') : 'none'">TVG-ID<span class="sort-ic" v-html="sort.by==='tvg_id' ? (sort.asc ? icon('chevUp',12) : icon('chevDown',12)) : ''" aria-hidden="true"></span></th>
-                  <th scope="col" class="w-[80px] sortable" @click="setSort('country')" :aria-sort="sort.by==='country' ? (sort.asc?'ascending':'descending') : 'none'">{{ t('country') }}<span class="sort-ic" v-html="sort.by==='country' ? (sort.asc ? icon('chevUp',12) : icon('chevDown',12)) : ''" aria-hidden="true"></span></th>
+                  <th scope="col" class="sortable" tabindex="0" @click="setSort('name')" @keydown.enter="setSort('name')" @keydown.space.prevent="setSort('name')" :aria-sort="sort.by==='name' ? (sort.asc?'ascending':'descending') : 'none'">{{ t('name') }}<span class="sort-ic" v-html="sort.by==='name' ? (sort.asc ? icon('chevUp',12) : icon('chevDown',12)) : ''" aria-hidden="true"></span></th>
+                  <th scope="col" class="w-[150px] sortable" tabindex="0" @click="setSort('group')" @keydown.enter="setSort('group')" @keydown.space.prevent="setSort('group')" :aria-sort="sort.by==='group' ? (sort.asc?'ascending':'descending') : 'none'">{{ t('group') }}<span class="sort-ic" v-html="sort.by==='group' ? (sort.asc ? icon('chevUp',12) : icon('chevDown',12)) : ''" aria-hidden="true"></span></th>
+                  <th scope="col" class="w-[100px] sortable" tabindex="0" @click="setSort('quality')" @keydown.enter="setSort('quality')" @keydown.space.prevent="setSort('quality')" :aria-sort="sort.by==='quality' ? (sort.asc?'ascending':'descending') : 'none'">{{ t('quality') }}<span class="sort-ic" v-html="sort.by==='quality' ? (sort.asc ? icon('chevUp',12) : icon('chevDown',12)) : ''" aria-hidden="true"></span></th>
+                  <th scope="col" class="w-[160px] sortable" tabindex="0" @click="setSort('tvg_id')" @keydown.enter="setSort('tvg_id')" @keydown.space.prevent="setSort('tvg_id')" :aria-sort="sort.by==='tvg_id' ? (sort.asc?'ascending':'descending') : 'none'">TVG-ID<span class="sort-ic" v-html="sort.by==='tvg_id' ? (sort.asc ? icon('chevUp',12) : icon('chevDown',12)) : ''" aria-hidden="true"></span></th>
+                  <th scope="col" class="w-[80px] sortable" tabindex="0" @click="setSort('country')" @keydown.enter="setSort('country')" @keydown.space.prevent="setSort('country')" :aria-sort="sort.by==='country' ? (sort.asc?'ascending':'descending') : 'none'">{{ t('country') }}<span class="sort-ic" v-html="sort.by==='country' ? (sort.asc ? icon('chevUp',12) : icon('chevDown',12)) : ''" aria-hidden="true"></span></th>
                   <th scope="col">URL</th>
-                  <th scope="col" class="w-[110px] text-center sortable" @click="setSort('status')" :aria-sort="sort.by==='status' ? (sort.asc?'ascending':'descending') : 'none'">{{ t('status') }}<span class="sort-ic" v-html="sort.by==='status' ? (sort.asc ? icon('chevUp',12) : icon('chevDown',12)) : ''" aria-hidden="true"></span></th>
+                  <th scope="col" class="w-[110px] text-center sortable" tabindex="0" @click="setSort('status')" @keydown.enter="setSort('status')" @keydown.space.prevent="setSort('status')" :aria-sort="sort.by==='status' ? (sort.asc?'ascending':'descending') : 'none'">{{ t('status') }}<span class="sort-ic" v-html="sort.by==='status' ? (sort.asc ? icon('chevUp',12) : icon('chevDown',12)) : ''" aria-hidden="true"></span></th>
                   <th scope="col" class="w-[150px] text-right">{{ t('actions') }}</th>
                 </tr>
               </thead>
               <tbody v-if="paginatedChannels.length">
                 <tr v-for="(ch, i) in paginatedChannels" :key="ch.id" :class="{ selected: selectedId === ch.id || selectedRows.has(ch.id) }" @click="selectRow(ch, $event)">
-                  <td style="padding:9px 8px" @click.stop><input type="checkbox" :checked="selectedRows.has(ch.id)" @change="toggleRowSelect(ch, $event.target.checked)" /></td>
+                  <td style="padding:9px 8px" @click.stop><input type="checkbox" :checked="selectedRows.has(ch.id)" @change="toggleRowSelect(ch, $event.target.checked)" :aria-label="t('ariaSelect').replace('{name}', () => ch.name)" /></td>
                   <td class="muted">{{ (pagination.page - 1) * pagination.limit + i + 1 }}</td>
                   <td>
                     <img v-if="ch.tvg_logo && !logoErrors.has(ch.id)" :src="ch.tvg_logo" class="ch-logo logo-fade" loading="lazy" :alt="ch.name + ' logo'" @error="logoErrors.add(ch.id)" />
                     <div v-else class="ch-logo logo-initials" :title="ch.name" aria-hidden="true">{{ (ch.name||'?').slice(0,2).toUpperCase() }}</div>
-                    <div class="text-[0.7rem] mt-1 text-center font-bold" :style="{ color: metadataScore(ch) >= 80 ? 'var(--success)' : metadataScore(ch) >= 50 ? 'var(--warning)' : 'var(--danger)' }" :title="metadataTooltip(ch)">
+                    <div class="text-[0.7rem] mt-1 text-center font-bold" :style="{ color: metadataScore(ch) >= 80 ? 'var(--success-text)' : metadataScore(ch) >= 50 ? 'var(--warning-text)' : 'var(--danger-text)' }" :title="metadataTooltip(ch)">
                       {{ metadataScore(ch) }}%
                     </div>
                   </td>
@@ -875,7 +890,7 @@
                       :aria-label="(ch.is_active ? t('deactivate') : t('activate')) + ' ' + ch.name"
                       role="switch" :aria-checked="String(ch.is_active !== false)"
                     >
-                      <span :style="{ color: ch.is_active ? 'var(--success)' : 'var(--text3)' }" class="inline-flex items-center gap-1"><span v-html="icon(ch.is_active ? 'circle' : 'circleOff', 8)"></span>{{ ch.is_active ? t('activeLabel') : t('offLabel') }}</span>
+                      <span :style="{ color: ch.is_active ? 'var(--success-text)' : 'var(--text3)' }" class="inline-flex items-center gap-1"><span v-html="icon(ch.is_active ? 'circle' : 'circleOff', 8)"></span>{{ ch.is_active ? t('activeLabel') : t('offLabel') }}</span>
                     </button>
                   </td>
                   <td>
@@ -920,9 +935,9 @@
           <div class="flex flex-wrap gap-3 items-center justify-between mt-3">
             <div class="text-sm muted">{{ t('showing') }} <strong style="color:var(--text)">{{ paginatedChannels.length }}</strong> {{ t('of') }} <strong style="color:var(--text)">{{ filteredChannels.length }}</strong> {{ t('filteredChannels') }}</div>
             <div class="flex items-center gap-2" role="navigation" :aria-label="t('pagination')">
-              <button class="btn btn-secondary" style="padding:6px 14px" @click="prevPage" :disabled="pagination.page === 1" aria-label="Previous page"><span class="inline-flex items-center gap-1"><span v-html="icon('chevLeft', 14)"></span>{{ t('previous') }}</span></button>
+              <button class="btn btn-secondary" style="padding:6px 14px" @click="prevPage" :disabled="pagination.page === 1" :aria-label="t('ariaPrevPage')"><span class="inline-flex items-center gap-1"><span v-html="icon('chevLeft', 14)"></span>{{ t('previous') }}</span></button>
               <div class="stat-pill" aria-live="polite">{{ t('page') }} {{ pagination.page }} / {{ totalPages }}</div>
-              <button class="btn btn-secondary" style="padding:6px 14px" @click="nextPage" :disabled="pagination.page >= totalPages" aria-label="Next page"><span class="inline-flex items-center gap-1">{{ t('next') }}<span v-html="icon('chevRight', 14)"></span></span></button>
+              <button class="btn btn-secondary" style="padding:6px 14px" @click="nextPage" :disabled="pagination.page >= totalPages" :aria-label="t('ariaNextPage')"><span class="inline-flex items-center gap-1">{{ t('next') }}<span v-html="icon('chevRight', 14)"></span></span></button>
             </div>
           </div>
         </section>
@@ -934,7 +949,7 @@
     <!-- Filter Modal -->
     <div v-if="modal.filter" class="modal-overlay" @mousedown.self="modal.filter = false"
          role="dialog" aria-modal="true" :aria-label="t('filterSet')">
-      <div class="modal-card glass-s mobile-sheet filter-card" tabindex="-1">
+      <div class="modal-card glass-s mobile-sheet filter-card">
         <div class="flex items-center justify-between mb-4">
           <h2 class="text-xl font-bold">{{ t('filterSet') }}</h2>
           <button type="button" class="btn btn-ghost" style="padding:6px 10px" @click="modal.filter = false" :aria-label="t('close')" v-html="icon('x', 16)"></button>
@@ -1024,7 +1039,7 @@
         </div>
         <div v-else class="flex gap-2">
           <input class="field flex-1" v-model.trim="importUrl" :placeholder="t('urlPlaceholder')"
-                 @keyup.enter="importFromUrl" aria-label="Playlist URL" type="url" />
+                 @keyup.enter="importFromUrl" :aria-label="t('ariaPlaylistUrl')" type="url" />
           <button class="btn btn-primary" @click="importFromUrl" :disabled="!importUrl || importLoading">
             {{ importLoading ? t('importing') : t('importBtn') }}
           </button>
@@ -1103,7 +1118,7 @@
               :aria-label="t('activeStatus')"
               class="btn btn-ghost"
               @click="editCh.is_active = !editCh.is_active"
-              :style="{ color: editCh.is_active ? 'var(--success)' : 'var(--text3)' }"
+              :style="{ color: editCh.is_active ? 'var(--success-text)' : 'var(--text3)' }"
             ><span class="inline-flex items-center gap-1"><span v-html="icon(editCh.is_active ? 'circle' : 'circleOff', 8)"></span>{{ editCh.is_active ? t('activeLabel') : t('offLabel') }}</span></button>
             <span class="text-sm" style="color:var(--text3)">{{ t('activeStatus') }}</span>
           </div>
@@ -1207,7 +1222,7 @@
                        @change="toggleAutoDetectSource(src.id, $event.target.checked)" class="sr-only" />
                 <div class="flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium"
                      :style="autoDetectSelectedSources.has(src.id)
-                       ? 'background:var(--primary);color:#fff'
+                       ? 'background:var(--btn);color:var(--on-btn)'
                        : 'background:var(--bg);color:var(--text2);border:1px solid var(--sep)'">
                   <span v-if="autoDetectSelectedSources.has(src.id)" v-html="icon('check', 10)"></span>
                   {{ src.label }}
@@ -1234,14 +1249,14 @@
                   </div>
                 </label>
               </template>
-              <span v-if="enrichmentLoaded" class="text-xs flex items-center gap-1 ml-auto flex-shrink-0" style="color:var(--success)">
+              <span v-if="enrichmentLoaded" class="text-xs flex items-center gap-1 ml-auto flex-shrink-0" style="color:var(--success-text)">
                 <span v-html="icon('check', 10)"></span>{{ t('autoDetectEnrichLoaded') }}
               </span>
             </div>
             <!-- Row 3: EPG XML sources + custom EPG URL -->
             <div class="px-2.5 pt-2 mt-1" style="border-top:1px solid var(--sep)">
               <div class="flex flex-wrap items-center gap-1.5">
-                <span class="text-xs font-semibold flex-shrink-0" style="color:var(--warning)">{{ t('sourceGroupEpg') }}</span>
+                <span class="text-xs font-semibold flex-shrink-0" style="color:var(--warning-text)">{{ t('sourceGroupEpg') }}</span>
                 <template v-for="src in ENRICHMENT_SOURCES.filter(s => s.type === 'epg-xml')" :key="src.id">
                   <label class="cursor-pointer select-none flex-shrink-0" :title="src.label + ' — ' + src.detail + '\n' + src.url">
                     <input type="checkbox" :checked="enrichmentSelectedSources.has(src.id)"
@@ -1278,7 +1293,7 @@
               <div class="lbl" style="font-size:10px">{{ t('autoDetectMatched') }}</div>
             </div>
             <div class="stat-card" style="padding:4px 10px;min-width:60px;text-align:center">
-              <div class="num" style="font-size:1.1rem;color:var(--success)">
+              <div class="num" style="font-size:1.1rem;color:var(--success-text)">
                 <template v-if="sourceLoading"><span style="opacity:.4">…</span></template>
                 <template v-else>{{ autoDetectSummary.selected }}</template>
               </div>
@@ -1312,7 +1327,7 @@
                 <th style="width:36px">
                   <input type="checkbox" :checked="autoDetectAllSelected"
                          @change="toggleAllAutoDetect($event.target.checked)"
-                         :title="t('autoDetectSelectAll')" />
+                         :title="t('autoDetectSelectAll')" :aria-label="t('autoDetectSelectAll')" />
                 </th>
                 <th style="min-width:150px">{{ t('channelName') }}</th>
                 <th style="min-width:150px">{{ t('autoDetectSuggested') }}</th>
@@ -1338,7 +1353,7 @@
                       style="cursor:pointer"
                       @click.stop="toggleExpand(r.ch.id)">
                     <td @click.stop>
-                      <input type="checkbox" v-model="r.selected" :disabled="r.alreadyVerified" />
+                      <input type="checkbox" v-model="r.selected" :disabled="r.alreadyVerified" :aria-label="t('ariaSelect').replace('{name}', () => r.ch.name)" />
                     </td>
                     <td>
                       <div class="font-semibold text-sm">{{ r.ch.name }}</div>
@@ -1346,7 +1361,7 @@
                     </td>
                     <td>
                       <template v-if="r.alreadyVerified">
-                        <span class="text-xs" style="color:var(--success)">{{ t('autoDetectAlreadyVerified') }}</span>
+                        <span class="text-xs" style="color:var(--success-text)">{{ t('autoDetectAlreadyVerified') }}</span>
                       </template>
                       <template v-else-if="r.score > 0">
                         <div class="flex items-center gap-1.5">
@@ -1364,11 +1379,11 @@
                     </td>
                     <td class="text-center">
                       <span v-if="r.alreadyVerified" class="text-xs font-semibold px-1.5 py-0.5 rounded-full"
-                            style="background:color-mix(in srgb,var(--success) 15%,transparent);color:var(--success)">
+                            style="background:color-mix(in srgb,var(--success) 15%,transparent);color:var(--success-text)">
                         ✓
                       </span>
                       <span v-else-if="r.score > 0" class="text-sm font-bold"
-                            :style="{ color: r.score >= 0.7 ? 'var(--success)' : r.score >= 0.4 ? 'var(--warning)' : 'var(--danger)' }">
+                            :style="{ color: r.score >= 0.7 ? 'var(--success-text)' : r.score >= 0.4 ? 'var(--warning-text)' : 'var(--danger-text)' }">
                         {{ Math.round(r.score * 100) }}%
                       </span>
                       <span v-else style="color:var(--text4)">—</span>
@@ -1460,9 +1475,9 @@
             <!-- Coverage inline -->
             <template v-if="sourceLoaded && autoDetectSummary.total > 0">
               <span class="text-xs" style="color:var(--primary)">TVG-ID <strong>{{ autoDetectFieldStats.tvgIdPct }}%</strong></span>
-              <span class="text-xs" style="color:var(--success)">TVG-Name <strong>{{ autoDetectFieldStats.tvgNamePct }}%</strong></span>
+              <span class="text-xs" style="color:var(--success-text)">TVG-Name <strong>{{ autoDetectFieldStats.tvgNamePct }}%</strong></span>
               <span class="text-xs" style="color:var(--purple)">Logo <strong>{{ autoDetectFieldStats.logoPct }}%</strong></span>
-              <span class="text-xs" style="color:var(--warning)">TVG URL <strong>{{ autoDetectFieldStats.tvgUrlPct }}%</strong></span>
+              <span class="text-xs" style="color:var(--warning-text)">TVG URL <strong>{{ autoDetectFieldStats.tvgUrlPct }}%</strong></span>
               <span class="text-xs" style="color:var(--text4)">
                 · {{ t('autoDetectMatchPct').replace('{pct}', Math.round(autoDetectSummary.matched / autoDetectSummary.total * 100)) }}
               </span>
@@ -1492,7 +1507,7 @@
         <option value="__none__">{{ t('bulkNoGroup') }}</option>
         <option value="__new__">{{ t('bulkNewGroup') }}</option>
       </select>
-      <button type="button" class="btn btn-secondary" @click="bulkSetActive(true)" :title="t('bulkEnable')" :aria-label="t('bulkEnable')"><span v-html="icon('circle', 10)" style="color:var(--success)"></span><span class="bulk-label">{{ t('bulkEnable') }}</span></button>
+      <button type="button" class="btn btn-secondary" @click="bulkSetActive(true)" :title="t('bulkEnable')" :aria-label="t('bulkEnable')"><span v-html="icon('circle', 10)" style="color:var(--success-text)"></span><span class="bulk-label">{{ t('bulkEnable') }}</span></button>
       <button type="button" class="btn btn-secondary" @click="bulkSetActive(false)" :title="t('bulkDisable')" :aria-label="t('bulkDisable')"><span v-html="icon('circleOff', 10)"></span><span class="bulk-label">{{ t('bulkDisable') }}</span></button>
       <button type="button" class="btn btn-secondary" @click="exportPlaylist('m3u')" :title="t('bulkExport')" :aria-label="t('bulkExport')"><span v-html="icon('upload', 14)"></span><span class="bulk-label">{{ t('bulkExport') }}</span></button>
       <button type="button" class="btn btn-secondary" @click="openAutoDetect()" :title="t('autoDetectShort')" :aria-label="t('autoDetectShort')"><span v-html="icon('search', 14)"></span><span class="bulk-label">{{ t('autoDetectShort') }}</span></button>
@@ -1557,7 +1572,6 @@ const TVG_URL_PRIORITY = new Map([...ALLOWED_TVG_URLS].map((url, index) => [url,
 const EPG_INDEX_MATCH_RANKS = new WeakMap()
 
 const ENRICHMENT_SOURCES = [
-  { id: 'epg-index',   label: 'EPG index',    detail: 'iptv-org/api guides (CC0)',       type: 'epg',     url: 'https://iptv-org.github.io/api/guides.json' },
   { id: 'logo-api',    label: 'Logá (API)',    detail: 'iptv-org/api channels (CC0)',     type: 'logo',    url: 'https://iptv-org.github.io/api/channels.json' },
   { id: 'epg-globe-cz',label: 'Globe CZ',      detail: 'globetvapp/epg Czech XMLTV (iba párovanie)',    type: 'epg-xml', url: 'https://raw.githubusercontent.com/globetvapp/epg/main/Czech/czech1.xml', metadataOnly: true },
   { id: 'epg-globe-sk',label: 'Globe SK',      detail: 'globetvapp/epg Slovakia XMLTV (iba párovanie)', type: 'epg-xml', url: 'https://raw.githubusercontent.com/globetvapp/epg/main/Slovakia/slovakia1.xml', metadataOnly: true },
@@ -1787,6 +1801,13 @@ const app = createApp({
         of:               'z',
         filteredChannels: 'filtrovaných',
         pagination:       'Stránkovanie',
+        ariaLibrary:      'Knižnica kanálov',
+        ariaTable:        'Tabuľka kanálov',
+        ariaPrevPage:     'Predchádzajúca strana',
+        ariaNextPage:     'Ďalšia strana',
+        ariaPlaylistUrl:  'Adresa playlistu',
+        ariaSelect:       'Vybrať {name}',
+        saveFailed:       'Súbor sa nepodarilo uložiť',
         previous:         'Predch.',
         next:             'Ďalší',
         page:             'Strana',
@@ -2048,6 +2069,13 @@ const app = createApp({
         of:               'of',
         filteredChannels: 'filtered',
         pagination:       'Pagination',
+        ariaLibrary:      'Channel library',
+        ariaTable:        'Channel table',
+        ariaPrevPage:     'Previous page',
+        ariaNextPage:     'Next page',
+        ariaPlaylistUrl:  'Playlist URL',
+        ariaSelect:       'Select {name}',
+        saveFailed:       'The file could not be saved',
         previous:         'Prev',
         next:             'Next',
         page:             'Page',
@@ -2226,7 +2254,6 @@ const app = createApp({
     const sourceLoaded         = ref(false)
     const autoDetectSelectedSources = reactive(new Set(['iptv-sk', 'iptv-cz']))
     const expandedRows              = reactive(new Set())
-    const epgChannelIndex           = ref({})   // id.toLowerCase() → guide URL
     const epgNameIndex              = ref({})   // normName/display-name → guide URL
     const epgXmlIndex               = ref({})   // id.toLowerCase() → source XML URL
     const epgXmlChannelIdIndex      = ref({})   // normalized id key → exact XMLTV channel id
@@ -2240,7 +2267,7 @@ const app = createApp({
     const enrichmentLoading         = ref(false)
     const enrichmentLoaded          = ref(false)
     const enrichmentSelectedSources = reactive(new Set([
-      'epg-index', 'logo-api', 'epg-globe-sk',
+      'logo-api', 'epg-globe-sk',
       'epg-open-sk', 'epg-open-cz',
     ]))
 
@@ -2943,23 +2970,26 @@ const app = createApp({
         const grpName = active[0]?.group_title || 'IPTV'
         content = `#NAME ${grpName}\n`
         active.forEach(c => {
-          const firstColon = c.url.indexOf(':')
-          const encodedUrl = c.url.replace(/:/g, (m, offset) => offset === firstColon ? ':' : '%3a')
-          content += `#SERVICE 4097:0:1:1:0:0:0:0:0:0:${encodedUrl}:${c.name}\n`
+          // ":" separates the fields, so every one in the address is escaped
+          content += `#SERVICE 4097:0:1:1:0:0:0:0:0:0:${c.url.replace(/:/g, '%3a')}:${c.name}\n`
           content += `#DESCRIPTION ${c.name}\n`
         })
         filename = `${baseName}.tv`; type = 'text/plain'
       }
 
-      const blob = new Blob([content], { type })
-      const url  = URL.createObjectURL(blob)
-      const a    = document.createElement('a')
-      a.href = url; a.download = filename; a.click()
-      URL.revokeObjectURL(url)
+      downloadText(filename, content, type)
       showToast(`${selected.length ? t('exportSelected') : hasActiveFilters.value ? t('exportFiltered') : t('exported')} (${active.length})`)
     }
 
     function downloadText(filename, content, type = 'application/json') {
+      // Android's WebView ignores blob downloads: write the file and hand it to the share sheet
+      const native = window.Capacitor?.isNativePlatform?.() && window.Capacitor.Plugins
+      if (native?.Filesystem && native?.Share) {
+        native.Filesystem.writeFile({ path: filename, data: content, directory: 'CACHE', encoding: 'utf8' })
+          .then(({ uri }) => native.Share.share({ title: filename, files: [uri] }))
+          .catch(e => { if (!/cancel/i.test(e?.message || '')) showToast(t('saveFailed')) })
+        return
+      }
       const blob = new Blob([content], { type })
       const url  = URL.createObjectURL(blob)
       const a    = document.createElement('a')
@@ -2996,7 +3026,7 @@ const app = createApp({
             ...tvgIdVariants(ch.tvg_id),
             ...aliasTvgIdVariants(ch),
             ...nameTvgIdVariants(ch.tvg_name || ch.name),
-          ].filter(id => !channelCountry(ch) || tvgCountry(id) === channelCountry(ch)), [epgChannelIndex.value, epgXmlIndex.value])
+          ].filter(id => !channelCountry(ch) || tvgCountry(id) === channelCountry(ch)), [epgXmlIndex.value])
           if (preferred) { ch.tvg_id = preferred.id; ch.tvg_url = ch.tvg_url || preferred.url }
         }
         if (!ch.tvg_logo) {
@@ -3058,18 +3088,40 @@ const app = createApp({
       if (openMenu.value && !e.target.closest?.('.menu-wrap')) openMenu.value = null
     }
 
-    // Filter window: focus the dialog on open (no keyboard pop-up on phones), restore on close
-    let filterTrigger = null
-    watch(() => modal.filter, open => {
-      if (open) {
-        filterTrigger = document.activeElement
-        nextTick(() => document.querySelector('.filter-card')?.focus())
+    // Dialogs: focus the card on open (not a field, so phones do not raise the keyboard),
+    // keep Tab inside the top one and return focus to where it was on close
+    const dialogTriggers = []
+    const topDialog = () => [...document.querySelectorAll('.modal-card')].pop()
+    watch(() => Object.values(modal).filter(Boolean).length, (open, before) => {
+      if (open > before) {
+        dialogTriggers.push(document.activeElement)
+        nextTick(() => {
+          const card = topDialog()
+          if (!card) return
+          card.tabIndex = -1
+          card.focus()
+        })
       } else {
-        filterTrigger?.focus?.()
+        const trigger = dialogTriggers.splice(open)[0]
+        nextTick(() => { if (trigger?.isConnected) trigger.focus() })
       }
     })
 
+    function keepTabInDialog(e) {
+      const card = topDialog()
+      if (!card) return
+      const items = [...card.querySelectorAll('button, input, select, textarea, a[href], [tabindex="0"]')]
+        .filter(el => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length)
+      const edge = e.shiftKey ? items[0] : items[items.length - 1]
+      const active = document.activeElement
+      if (!items.length || active === edge || !card.contains(active) || (e.shiftKey && active === card)) {
+        e.preventDefault()
+        ;(e.shiftKey ? items[items.length - 1] : items[0])?.focus()
+      }
+    }
+
     function handleKeydown(e) {
+      if (e.key === 'Tab') { keepTabInDialog(e); return }
       if (e.key !== 'Escape') return
       if (openMenu.value)     { closeMenu(); return }
       if (modal.filter)       { modal.filter = false; return }
@@ -3512,32 +3564,7 @@ const app = createApp({
           const res = await fetch(src.url, { signal: jsonCtrl.signal }).finally(() => clearTimeout(jsonTimer))
           if (!res.ok) throw new Error('HTTP ' + res.status)
           const data = await res.json()
-          if (src.type === 'epg') {
-            const idx = {}, byName = {}, byNameCountry = {}
-            const putEpgName = (key, channelId, sourceUrl) => {
-              if (!key || !sourceUrl) return
-              const c = tvgCountry(channelId)
-              const preferred = c === 'sk' || c === 'cz'
-              if (!byName[key] || (preferred && !byNameCountry[key])) {
-                byName[key] = sourceUrl
-                byNameCountry[key] = preferred
-              }
-            }
-            for (const guide of data) {
-              const channelId = guide.channel || guide.id || ''
-              const rawSourceUrl = guide.sources?.find(s => s.format === 'XML')?.url
-                || guide.sources?.[0]?.url
-                || guide.guides?.[0]
-                || ''
-              const sourceUrl = allowedTvgUrl(rawSourceUrl)
-              if (channelId && sourceUrl) putEpgTvgUrl(idx, channelId, sourceUrl)
-              for (const label of [guide.name, ...(guide.alt_names || [])]) {
-                putEpgName(normName(label), channelId, sourceUrl)
-              }
-            }
-            epgChannelIndex.value = idx
-            epgNameIndex.value = { ...epgNameIndex.value, ...byName }
-          } else if (src.type === 'logo') {
+          if (src.type === 'logo') {
             // iptv-org/api channels.json + logos.json. Keep SK/CZ IDs first to avoid global false positives.
             const byName = {}, byId = {}, byMetaId = {}, nMap = new Map()
             const byNameCountry = {}
@@ -3618,7 +3645,6 @@ const app = createApp({
       sourceLoaded.value  = false
       sourceIndex.value   = []
       epgMetadataEntries.value = []
-      epgChannelIndex.value      = {}
       epgNameIndex.value         = Object.fromEntries(
         Object.entries(importedEpgNameIndex.value).filter(([, url]) => allowedTvgUrl(url))
       )
@@ -4389,7 +4415,7 @@ const app = createApp({
               .map(id => (id || '').toLowerCase()).filter(id => id && sameCountry(id)),
           ].filter((id, i, a) => id && a.indexOf(id) === i)
 
-          const fallbackHit = preferredCandidateHit(fallbackIds, [epgChannelIndex.value, epgXmlIndex.value],
+          const fallbackHit = preferredCandidateHit(fallbackIds, [epgXmlIndex.value],
             hit => sameCountry(hit.key) && !otherCountryUrl(hit.url))
           if (fallbackHit) {
             if (!editId) editId = exactEpgIdForHit(fallbackHit) || fallbackHit.id
@@ -4552,6 +4578,11 @@ const app = createApp({
       const base = normName(result?.ch?.name || result?.ch?.tvg_name || '')
       const cacheKey = `${result?.ch?.id || ''}|${base}`
       if (manualSuggestionCache.has(cacheKey)) return manualSuggestionCache.get(cacheKey)
+      const country = channelCountry(result?.ch)
+      const isOtherCountry = entry => {
+        const found = tvgCountry(entry.exact_tvg_id || entry.tvg_id)
+        return !!country && !!found && found !== country
+      }
       const suggestions = indexedCandidatesFor(base)
         .map(entry => {
           const name = entry.exact_tvg_name || entry.tvg_name || entry.name || ''
@@ -4564,7 +4595,8 @@ const app = createApp({
             score,
           }
         })
-        .sort((a, b) => b.score - a.score)
+        // The channel's own country first; the other one stays available as a deliberate choice
+        .sort((a, b) => isOtherCountry(a.entry) - isOtherCountry(b.entry) || b.score - a.score)
         .slice(0, 12)
       manualSuggestionCache.set(cacheKey, suggestions)
       return suggestions
@@ -4576,21 +4608,20 @@ const app = createApp({
       result.editId = sug.entry.exact_tvg_id || sug.entry.tvg_id || ''
       result.editName = sug.entry.exact_tvg_name || sug.entry.tvg_name || sug.entry.name || ''
       result.editLogo = sug.entry.tvg_logo || result.editLogo || ''
-      result.editTvgUrl = allowedTvgUrl(sug.entry.tvg_url)
-        || exportableTvgUrl(sug.entry.tvg_url)
-        || lookupEpgIndex(epgXmlIndex.value, result.editId)?.url
-        || epgNameIndex.value[normName(result.editName)]
-        || ''
+      // The same channel in the loaded EPG, by id or by name. The indexes also list a Slovak
+      // channel under its ".cz" spelling, so an entry of the other country is not used.
+      const country = tvgCountry(result.editId)
+      const usable = found => !country || !tvgCountry(found.id) || tvgCountry(found.id) === country
       const hit = lookupEpgIndex(epgXmlIndex.value, result.editId)
-      if (hit?.key && epgXmlChannelIdIndex.value[hit.key]) result.editId = epgXmlChannelIdIndex.value[hit.key]
-      else {
-        const nameKey = normName(result.editName)
-        if (epgNameChannelIdIndex.value[nameKey]) result.editId = epgNameChannelIdIndex.value[nameKey]
-      }
-      if (hit?.key && epgXmlDisplayNameIndex.value[hit.key]) result.editName = epgXmlDisplayNameIndex.value[hit.key]
-      else {
-        const nameKey = normName(result.editName)
-        if (epgNameDisplayNameIndex.value[nameKey]) result.editName = epgNameDisplayNameIndex.value[nameKey]
+      const nameKey = normName(result.editName)
+      const found = [
+        hit && { id: epgXmlChannelIdIndex.value[hit.key], name: epgXmlDisplayNameIndex.value[hit.key], url: hit.url },
+        { id: epgNameChannelIdIndex.value[nameKey], name: epgNameDisplayNameIndex.value[nameKey], url: epgNameIndex.value[nameKey] },
+      ].find(entry => entry?.id && usable(entry))
+      result.editTvgUrl = allowedTvgUrl(sug.entry.tvg_url) || exportableTvgUrl(sug.entry.tvg_url) || found?.url || ''
+      if (found) {
+        result.editId = found.id
+        result.editName = found.name || result.editName
       }
       result.score = Math.max(result.score, 0.99)
       markAutoDetectManual(result)
@@ -4753,7 +4784,7 @@ const app = createApp({
       autoDetectResults, autoDetectFilter, autoDetectPrefilter, autoDetectMode,
       autoDetectCustomUrl, customEpgUrl, customEpgSources, autoDetectSelectedSources, sourceLoading, sourceLoaded, expandedRows,
       sourcesPanelOpen, sourcesPanelSummary,
-      epgChannelIndex, epgXmlIndex, importedEpgXmlIndex, logoChannelIndex, logoChannelIndexById, apiChannelMetaById, enrichmentLoading, enrichmentLoaded, enrichmentSelectedSources,
+      epgXmlIndex, importedEpgXmlIndex, logoChannelIndex, logoChannelIndexById, apiChannelMetaById, enrichmentLoading, enrichmentLoaded, enrichmentSelectedSources,
       filteredAutoDetectResults, autoDetectSummary, autoDetectAllSelected, autoDetectFieldStats,
       openAutoDetect, applyAutoDetect, runAutoDetect, toggleAllAutoDetect,
       fetchAndRunAutoDetect, toggleAutoDetectSource, toggleEnrichmentSource, epgXmlSourceCount, addCustomEpgUrl, manualSuggestionsFor, applyManualSuggestion, toggleExpand,

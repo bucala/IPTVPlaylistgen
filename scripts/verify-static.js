@@ -216,8 +216,7 @@ for (const [left, right] of [
   ['sw.js', 'www/sw.js'],
   ['_headers', 'www/_headers'],
   ['_redirects', 'www/_redirects'],
-  ['icons/icon.svg', 'www/icons/icon.svg'],
-  ['icons/icon.png', 'www/icons/icon.png'],
+  ...fs.readdirSync(path.join(root, 'icons')).map((name) => [`icons/${name}`, `www/icons/${name}`]),
   ...vendorFiles.map((name) => [`vendor/${name}`, `www/vendor/${name}`]),
 ]) {
   if (fs.existsSync(path.join(root, right)) && sameFile(left, right)) ok(`${right} matches ${left}`);
@@ -255,6 +254,16 @@ for (const rel of ['_headers', 'www/_headers']) {
   } else {
     fail(`${rel} CSP blocks Vue runtime template compilation; keep 'unsafe-eval' until templates are precompiled`);
   }
+}
+
+// Electron and Android get the policy from the page, the web from _headers
+const headerCsp = read('_headers').match(/Content-Security-Policy:\s*(.+)/)?.[1].trim();
+if (headerCsp && read('index.html').includes(`<meta http-equiv="Content-Security-Policy" content="${headerCsp}" />`)) ok('index.html has the same CSP as _headers');
+else fail('index.html CSP differs from _headers');
+
+for (const icon of JSON.parse(read('manifest.json')).icons) {
+  if (fs.existsSync(path.join(root, icon.src))) ok(`manifest icon ${icon.src} exists`);
+  else fail(`manifest icon ${icon.src} is missing`);
 }
 
 const capacitor = JSON.parse(read('capacitor.config.json'));

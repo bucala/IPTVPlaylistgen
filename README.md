@@ -197,6 +197,8 @@ npm run android:open   # Otvor Android Studio
 
 V Android Studio buildni APK (debug) alebo AAB (release pre Play Store).
 
+Export a záloha sa v Androide otvoria v systémovej ponuke zdieľania (pluginy `@capacitor/filesystem` a `@capacitor/share`), odkiaľ sa dajú uložiť alebo poslať ďalej.
+
 ### Testovanie
 
 ```bash
@@ -268,7 +270,7 @@ Ak sa zhoda nájde:
 
 #### Fáza 4 — EPG fallbacky
 
-Ak `editTvgUrl` stále chýba, pokúsi sa o lookup v `epgChannelIndex` a `epgXmlIndex`. Záloha cez `epgNameIndex` (hľadanie podľa normalizovaného názvu). Zdroj druhej krajiny sa nepoužije.
+Ak `editTvgUrl` stále chýba, pokúsi sa o lookup v `epgXmlIndex`. Záloha cez `epgNameIndex` (hľadanie podľa normalizovaného názvu). Zdroj druhej krajiny sa nepoužije.
 
 Ak kanál nie je v žiadnom načítanom EPG súbore, adresa EPG sa **neháda**: ostane prázdna, alebo sa ponechá vlastná `tvg-url` kanála spolu s jeho `tvg-id`.
 
@@ -319,7 +321,7 @@ tvg-url  = "https://www.open-epg.com/files/slovakia.xml.gz"
 | Písmo | [Inter](https://fonts.google.com/specimen/Inter) via Google Fonts | — |
 | Perzistencia | `localStorage` (žiadny backend, žiadna DB) | — |
 | Offline / PWA | Service Worker + Web App Manifest | — |
-| Desktop shell | [Electron](https://electronjs.org) | `^31` |
+| Desktop shell | [Electron](https://electronjs.org) | `^45` |
 | Mobile shell | [Capacitor](https://capacitorjs.com) | `^8` |
 | Hosting | [Cloudflare Pages](https://pages.cloudflare.com) | — |
 | Dev server | [serve](https://www.npmjs.com/package/serve) | `^14` |
